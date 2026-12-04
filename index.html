@@ -629,19 +629,19 @@ const SKILL_USERS = { ad: ['u7', 'u3'], rec: ['u3', 'u1', 'u10'], eng: ['u4'], l
 const SEED_PROJECTS = [
   ['REDELIVERY', 'A320neo', 'Narrow-body Airbus', '7831', 'XX-FPA', 'Aerolease Capital', 45, 'IN PROGRESS', 'SAW', 'u2', 'u1', 'Passenger'],
   ['REDELIVERY', 'B737-800', 'Narrow-body Boeing', '38412', 'XX-FPB', 'Meridian Aircraft Partners', 12, 'IN PROGRESS', 'SAW', 'u6', 'u9', 'Passenger'],
-  ['REDELIVERY', 'A321neo', 'Narrow-body Airbus', '8120', 'XX-FPC', 'Bluesky Leasing', 80, 'IN PROGRESS', '', 'u2', 'u9', 'Passenger'],
+  ['REDELIVERY', 'A321neo', 'Narrow-body Airbus', '8120', 'XX-FPC', 'Bluesky Leasing', 80, 'IN PROGRESS', '', 'u2', 'u3', 'Passenger'],
   ['REDELIVERY', 'B737-800', 'Narrow-body Boeing', '35670', 'XX-FPD', 'Northwind Aviation Finance', -20, 'COMPLETED', 'IST', 'u6', 'u1', 'Passenger'],
   ['REDELIVERY', 'A330-300', 'Wide-body Airbus', '1544', 'XX-FPE', 'Altair Lease Co.', 150, 'NOT STARTED', 'IST', 'u2', 'u1', 'Passenger'],
   ['DELIVERY', 'A320neo', 'Narrow-body Airbus', '9455', 'XX-FPG', 'Aerolease Capital', 30, 'IN PROGRESS', 'SNN', 'u6', 'u1', 'Passenger'],
   ['DELIVERY', 'B737 MAX 8', 'Narrow-body Boeing', '44102', 'XX-FPH', 'Meridian Aircraft Partners', 60, 'IN PROGRESS', 'TEV', 'u8', 'u9', 'Passenger'],
-  ['DELIVERY', 'A321neo', 'Narrow-body Airbus', '8890', 'XX-FPJ', 'Bluesky Leasing', 100, 'NOT STARTED', '', 'u2', 'u9', 'Charter / ACMI'],
+  ['DELIVERY', 'A321neo', 'Narrow-body Airbus', '8890', 'XX-FPJ', 'Bluesky Leasing', 100, 'NOT STARTED', '', 'u2', 'u3', 'Charter / ACMI'],
   ['DELIVERY', 'B777-300ER', 'Wide-body Boeing', '41233', 'XX-FPR', 'Northwind Aviation Finance', -45, 'COMPLETED', 'IST', 'u6', 'u9', 'Cargo'],
   ['SALES', 'B737-800', 'Narrow-body Boeing', '29988', 'XX-FPK', 'Owned (no lessor)', 25, 'IN PROGRESS', 'ESB', 'u8', 'u1', 'Passenger'],
-  ['SALES', 'A320ceo', 'Narrow-body Airbus', '4421', 'XX-FPL', 'Owned (no lessor)', 70, 'IN PROGRESS', 'AYT', 'u2', 'u9', 'Passenger'],
+  ['SALES', 'A320ceo', 'Narrow-body Airbus', '4421', 'XX-FPL', 'Owned (no lessor)', 70, 'IN PROGRESS', 'AYT', 'u2', 'u7', 'Passenger'],
   ['SALES', 'B737-800', 'Narrow-body Boeing', '30122', 'XX-FPM', 'Owned (no lessor)', -10, 'COMPLETED', 'ESB', 'u6', 'u1', 'Training'],
   ['NEW_AIRBUS', 'A321neo', 'Narrow-body Airbus', '11872', '', 'Altair Lease Co.', 40, 'IN PROGRESS', 'XFW', 'u2', 'u9', 'Passenger'],
   ['NEW_AIRBUS', 'A350-900', 'Wide-body Airbus', '642', '', 'Owned (no lessor)', 120, 'NOT STARTED', 'TLS', 'u6', 'u1', 'Passenger'],
-  ['NEW_BOEING', 'B787-9', 'Wide-body Boeing', '66310', 'XX-FPN', 'Owned (no lessor)', 20, 'IN PROGRESS', 'CHS', 'u2', 'u9', 'Passenger'],
+  ['NEW_BOEING', 'B787-9', 'Wide-body Boeing', '66310', 'XX-FPN', 'Owned (no lessor)', 20, 'IN PROGRESS', 'CHS', 'u2', 'u7', 'Passenger'],
   ['NEW_BOEING', 'B737 MAX 8', 'Narrow-body Boeing', '67455', '', 'Meridian Aircraft Partners', 95, 'NOT STARTED', 'BFI', 'u8', 'u1', 'Passenger'],
   ['DELIVERY', 'A320neo', 'Narrow-body Airbus', '7831', 'XX-FPA', 'Aerolease Capital', -1460, 'COMPLETED', 'IST', 'u6', 'u1', 'Passenger'],
   ['DELIVERY', 'A320neo', 'Narrow-body Airbus', '7720', 'XX-FOA', 'Owned (no lessor)', -700, 'COMPLETED', 'IST', 'u2', 'u9', 'Passenger'],
@@ -683,7 +683,7 @@ function buildSeed() {
   const pick = a => a[Math.floor(rnd() * a.length)];
   const today = todayISO();
   const db = {
-    meta: { schema: 4, app: 'FPS — Fleet Project System', demoVersion: '1.5.0', supportedVersion: '1.5.0', generatedAt: today },
+    meta: { schema: 5, app: 'FPS — Fleet Project System', demoVersion: '1.5.0', supportedVersion: '1.5.0', generatedAt: today },
     users: users(), refs: referenceData(), templates: templates(),
     projects: [], milestones: [], tasks: [], oil: [], comments: [], files: [], notes: [], notifications: [], activity: [],
     seq: { project: 0, milestone: 0, task: 0, oil: 0, comment: 0, file: 0, note: 0, notification: 0, activity: 0, oilItemNo: 1000 }
@@ -856,7 +856,7 @@ const S = { db: null, me: 'u1', today: todayISO() };
 function loadDb() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 4) { S.db = db; return; } }
+    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 5) { S.db = db; return; } }
   } catch (e) {   }
   S.db = buildSeed(); saveDb();
 }
@@ -887,19 +887,23 @@ const canSeeProject = (uid, p) => !!p && (!isCp(uid) || cpSees(uid, p));
 const cpUsersOf = p => p && p.shared ? S.db.users.filter(u => u.kind === 'COUNTERPARTY' && u.org === p.counterparty) : [];
 const hasTaskOn = (uid, p) => !!p && projTasks(p.id).some(t => t.assigneeId === uid);
 const isCoordinator = (uid, p) => !!p && (p.physCoordId === uid || p.docCoordId === uid);
-const canEditProject = (uid, p) => isCoordinator(uid, p) && !isClosedProject(p);
-const canSetProjectStatus = (uid, p) => isCoordinator(uid, p);
-const canToggleTask = (uid, t) => { const p = project(t.projectId); if (!p || isClosedProject(p)) return false; return isCoordinator(uid, p) || t.assigneeId === uid; };
+const isDocCoord = (uid, p) => !!p && p.docCoordId === uid;
+const runsProject = (uid, p) => !!p && (isManager(uid) || isDocCoord(uid, p));
+const canEditProject = (uid, p) => runsProject(uid, p) && !isClosedProject(p);
+const canSetProjectStatus = (uid, p, to) => !!p && (isManager(uid) || (isDocCoord(uid, p) && !isClosedProject(p) && (!to || !isClosedProject({ status: to }))));
+const canStartProject = uid => isManager(uid);
+const canSetDocCoord = uid => isManager(uid);
+const canToggleTask = (uid, t) => { const p = project(t.projectId); if (!p || isClosedProject(p)) return false; return runsProject(uid, p) || t.assigneeId === uid; };
 const canManageTask = (uid, t) => canEditProject(uid, project(t.projectId));
-const canEditOil = (uid, o) => { const p = project(o.projectId); if (!p || isClosedProject(p)) return false; return isCoordinator(uid, p) || o.ownerId === uid; };
+const canEditOil = (uid, o) => { const p = project(o.projectId); if (!p || isClosedProject(p)) return false; return runsProject(uid, p) || o.ownerId === uid; };
 const canCpOil = (uid, o) => { const p = project(o.projectId); return !!p && isActiveProject(p) && cpSees(uid, p); };
-const canCreateOil = (uid, p) => canEditProject(uid, p) || (!!p && isActiveProject(p) && cpSees(uid, p));
-const canImportOil = (uid, p) => !!p && isActiveProject(p) && (isCoordinator(uid, p) || hasTaskOn(uid, p) || cpSees(uid, p));
+const canCreateOil = (uid, p) => !!p && isActiveProject(p) && (runsProject(uid, p) || isCoordinator(uid, p) || hasTaskOn(uid, p) || cpSees(uid, p));
+const canImportOil = canCreateOil;
 const canAdmin = uid => isManager(uid);
 function why(uid, p) {
   if (!p) return '';
-  if (isClosedProject(p)) return 'This project is ' + p.status + ' and kept read-only as history of the aircraft' + (p.status === 'CANCELLED' && p.cancelReason ? ' (reason: ' + p.cancelReason.replace(/\.$/, '') + ')' : '') + '.';
-  if (!isCoordinator(uid, p)) return 'Only the Physical or Document Coordinator of ' + pLabel(p) + ' (' + uname(p.physCoordId) + ', ' + uname(p.docCoordId) + ') can change this.';
+  if (isClosedProject(p)) return 'This project is ' + p.status + ' and kept read-only as history of the aircraft' + (p.status === 'CANCELLED' && p.cancelReason ? ' (reason: ' + p.cancelReason.replace(/\.$/, '') + ')' : '') + '. A manager can reopen it.';
+  if (!runsProject(uid, p)) return 'Only the Document Coordinator of ' + pLabel(p) + ' (' + uname(p.docCoordId) + ') or a manager can change this.';
   return '';
 }
 const UPCOMING_DAYS = 7;
@@ -995,7 +999,7 @@ function notifyCoords(p, kind, text, route) { [p.docCoordId, p.physCoordId].filt
 const A = {
   setTaskStatus(tid, status) {
     const t = task(tid); if (!t) return 'Task not found.';
-    if (!canToggleTask(S.me, t)) return 'Only the assigned user or a coordinator of this project can change this task.';
+    if (!canToggleTask(S.me, t)) return 'Only the assigned user, the Document Coordinator of this project or a manager can change this task.';
     if (t.status === status) return '';
     t.status = status;
     if (status === 'COMPLETED') { t.completedDate = S.today; t.completedBy = S.me; }
@@ -1073,7 +1077,7 @@ const A = {
   },
   setProjectStatus(pid, status, reason) {
     const p = project(pid);
-    if (!canSetProjectStatus(S.me, p)) return why(S.me, p) || 'Not allowed.';
+    if (!canSetProjectStatus(S.me, p, status)) return isClosedProject(p) || isClosedProject({ status }) ? (isDocCoord(S.me, p) ? 'Closing and reopening a project is for managers.' : why(S.me, p) || 'Closing and reopening a project is for managers.') : why(S.me, p) || 'Not allowed.';
     if (p.status === status) return '';
     if (PROJECT_STATUS.indexOf(status) < 0) return 'Unknown status.';
     reason = (reason || '').trim();
@@ -1101,6 +1105,7 @@ const A = {
   },
   updateProject(pid, f) {
     const p = project(pid); if (!canEditProject(S.me, p)) return why(S.me, p);
+    if (f.docCoordId !== undefined && f.docCoordId !== p.docCoordId && !canSetDocCoord(S.me)) return 'Only a manager changes the Document Coordinator.';
     const e = validateProject(Object.assign({}, p, f), pid); if (e) return e;
     const changes = [], ac = byId(S.db.aircraft, p.aircraftId);
     if (ac && ac.source !== 'FPS') ['registration', 'aircraftType', 'fleet', 'lessor', 'aoc'].forEach(k => { delete f[k]; });
@@ -1148,7 +1153,7 @@ const A = {
   saveOil(oid, f, pid) {
     const p = project(oid ? oilItem(oid).projectId : pid);
     if (isCp(S.me)) return A.saveOilCp(oid, f, p);
-    if (oid ? !canEditOil(S.me, oilItem(oid)) : !canCreateOil(S.me, p)) return 'Only the item owner or a coordinator of ' + pLabel(p) + ' can change OIL items.' + (isClosedProject(p) ? ' The project is ' + p.status + '.' : '');
+    if (oid ? !canEditOil(S.me, oilItem(oid)) : !canCreateOil(S.me, p)) return 'Only the item owner, the Document Coordinator of ' + pLabel(p) + ' or a manager can change OIL items.' + (isClosedProject(p) ? ' The project is ' + p.status + '.' : '');
     if (!f.category) return 'Choose a Category.';
     if (!f.reference || !f.reference.trim()) return 'Reference is required (document no, P/N, S/N or part name) so the finding can be traced.';
     if (!f.finding || !f.finding.trim()) return 'Describe the finding.';
@@ -1206,7 +1211,7 @@ const A = {
   },
   removeOilPhoto(oid, i) {
     const o = oilItem(oid), ph = o && o.photos && o.photos[i]; if (!ph) return 'Photo not found.';
-    if (!(canEditOil(S.me, o) || ph.by === S.me)) return 'Only the finding owner, a coordinator or the person who added the photo can remove it.';
+    if (!(canEditOil(S.me, o) || ph.by === S.me)) return 'Only the finding owner, the Document Coordinator, a manager or the person who added the photo can remove it.';
     o.photos.splice(i, 1); logAct(o.projectId, 'OIL #' + o.itemNo + ': photo "' + ph.name + '" removed.');
     saveDb(); return '';
   },
@@ -1224,7 +1229,7 @@ const A = {
     p.counterparty = org; logAct(pid, 'Counterparty organisation set to ' + (org || 'none') + '.'); saveDb(); return '';
   },
   toggleBall(oid) {
-    const o = oilItem(oid); if (!canEditOil(S.me, o) && !canCpOil(S.me, o)) return 'Only the item owner, a coordinator or the counterparty of a shared project can pass the ball.';
+    const o = oilItem(oid); if (!canEditOil(S.me, o) && !canCpOil(S.me, o)) return 'Only the item owner, the Document Coordinator, a manager or the counterparty of a shared project can pass the ball.';
     if (o.status === 'CLOSED' || o.status === 'EXCEPTION') return 'Closed findings have no ball in court.';
     o.ballInCourt = o.ballInCourt === 'INTERNAL' ? 'COUNTERPARTY' : 'INTERNAL';
     logAct(o.projectId, 'OIL #' + o.itemNo + ': ball passed to ' + (o.ballInCourt === 'INTERNAL' ? 'our side' : 'the counterparty') + '.');
@@ -1234,6 +1239,7 @@ const A = {
     saveDb(); return '';
   },
   createProject(f) {
+    if (!canStartProject(S.me)) return { err: 'Only managers start projects.' };
     const e = validateProject(f, null); if (e) return { err: e };
     const tpl = byId(S.db.templates, f.templateId);
     const p = { id: nid('project'), type: f.type, msn: f.msn.trim(), registration: (f.registration || '').trim().toUpperCase(), aircraftType: f.aircraftType, fleet: f.fleet,
@@ -1460,10 +1466,10 @@ function viewProject(pid, tab, x) {
   if (isCp(S.me)) return cpProject(p, tab, x);
   const g = projProgress(pid), coord = isCoordinator(S.me, p);
   const head = '<div class="page"><div class="row wrap" style="gap:14px">' +
-    '<div><div class="row">' + typeTag(p.type) + pStatus(p.status) + (coord ? '<span class="badge b-blue">You coordinate this project</span>' : '') + (p.shared ? '<span class="badge b-violet" title="The counterparty sees this project">Shared with ' + esc(p.counterparty) + '</span>' : '') + '</div>' +
+    '<div><div class="row">' + typeTag(p.type) + pStatus(p.status) + (isDocCoord(S.me, p) ? '<span class="badge b-blue">You are its Document Coordinator</span>' : coord ? '<span class="badge b-blue" title="The Document Coordinator and managers change the project">You are its Physical Coordinator</span>' : '') + (p.shared ? '<span class="badge b-violet" title="The counterparty sees this project">Shared with ' + esc(p.counterparty) + '</span>' : '') + '</div>' +
     '<h1 style="margin-top:6px">' + esc(pLabelLong(p)) + '</h1><div class="muted">' + esc(p.aircraftType) + ' · ' + esc(p.lessor) + ' · ' + esc(PROJECT_TYPES[p.type].model) + ' model · ' + acLine(p) + '</div></div>' +
     '<div class="grow"></div>' +
-    '<div class="col" style="align-items:flex-end"><div class="row"><span class="small faint">Project Status</span><select class="in" style="width:auto" data-act-change="proj-status" data-id="' + pid + '"' + (canSetProjectStatus(S.me, p) ? '' : ' disabled') + '>' + opts(PROJECT_STATUS, p.status) + '</select></div>' +
+    '<div class="col" style="align-items:flex-end"><div class="row"><span class="small faint">Project Status</span><select class="in" style="width:auto" data-act-change="proj-status" data-id="' + pid + '"' + (canSetProjectStatus(S.me, p) ? '' : ' disabled title="' + esc(why(S.me, p) || 'Closing and reopening a project is for managers.') + '"') + '>' + PROJECT_STATUS.map(s => '<option value="' + s + '"' + (s === p.status ? ' selected' : '') + (s === p.status || canSetProjectStatus(S.me, p, s) ? '' : ' disabled') + '>' + s + (s === p.status || canSetProjectStatus(S.me, p, s) ? '' : ' (managers)') + '</option>').join('') + '</select></div>' +
     '<div class="small faint">Planned Delivery <b class="num">' + fmtDate(p.plannedDelivery) + '</b> · Tasks ' + g.tasksDone + '/' + g.tasks + ' · Weight done ' + g.weightPct + ' %</div></div></div>' +
     (closedNote(p) || lockNote(p)) +
     '<div class="tabs">' + PTABS.map(t => '<button class="' + (t[0] === tab ? 'on' : '') + '" data-act="go" data-href="#/app/project/' + pid + '/' + t[0] + '">' + t[1] + (t[0] === 'tasks' ? ' <span class="badge">' + g.tasks + '</span>' : t[0] === 'oil' && g.oilOpen ? ' <span class="badge b-mag">' + g.oilOpen + '</span>' : '') + '</button>').join('') + '</div>';
@@ -2000,7 +2006,7 @@ function editProjectModal(pid) {
     '<label class="f"><span>Technical Acceptance / Readiness</span><input type="date" class="in" id="ep-techAcceptance" value="' + p.techAcceptance + '"></label>' +
     sel('ep-location', 'Location', R.locations.map(l => [l.code, l.code + ' · ' + l.name]), p.location, '— not matched —') +
     '<label class="f"><span>Physical Coordinator</span><select class="in" id="ep-physCoordId">' + userOpts(p.physCoordId, '—') + '</select></label>' +
-    '<label class="f"><span>Document Coordinator</span><select class="in" id="ep-docCoordId">' + userOpts(p.docCoordId, '—') + '</select></label>' +
+    '<label class="f"><span>Document Coordinator</span><select class="in" id="ep-docCoordId"' + (canSetDocCoord(S.me) ? '' : ' disabled title="Only a manager changes the Document Coordinator"') + '>' + userOpts(p.docCoordId, '—') + '</select></label>' +
     '<label class="f"><span>Description</span><textarea class="in" id="ep-description">' + esc(p.description) + '</textarea></label>' +
     '<label class="f"><span>General Note</span><textarea class="in" id="ep-generalNote" style="min-height:50px">' + esc(p.generalNote) + '</textarea></label>' +
     '</div></div><div class="small faint">MSN and Project Type cannot change after creation (MSN ' + esc(p.msn) + ', ' + PROJECT_TYPES[p.type].label + ').</div><div class="err" id="ep-err"></div>';
@@ -2311,7 +2317,7 @@ const ACT = {
   'db-table': el => { UI.db.table = el.dataset.t; if (location.hash !== '#/app/database') location.hash = '#/app/database'; else render(); },
   'db-export': () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S.db, null, 2)], { type: 'application/json' })); a.download = 'FPS_demo_database_' + S.today + '.json'; a.click(); },
   'db-reset': () => { if (confirm('Reset the demo database? All changes made in this browser will be replaced by the original sample data.')) { resetDb(); UI.modal = null; toast('Demo data reset.'); render(); } },
-  'new-project': el => { UI.np = { step: 0, err: '', f: { type: '', msDates: {}, assign: {}, physCoordId: S.me, docCoordId: '' } }; npAircraft(el && el.dataset.ac || ''); UI.modal = { kind: 'np' }; renderModal(); },
+  'new-project': el => { if (!canStartProject(S.me)) { toast('Only managers start projects. Ask a manager to start this one.', true); return; } UI.np = { step: 0, err: '', f: { type: '', msDates: {}, assign: {}, physCoordId: S.me, docCoordId: '' } }; npAircraft(el && el.dataset.ac || ''); UI.modal = { kind: 'np' }; renderModal(); },
   'np-type': el => { UI.np.f.type = el.dataset.t; delete UI.np.f.bibleTemplateId; delete UI.np.f.counterparty; UI.np.f.msDates = {}; UI.np.f.assign = {}; UI.np.err = ''; renderModal(); },
   'np-back': () => { UI.np.step--; UI.np.err = ''; renderModal(); },
   'np-next': () => {
@@ -2448,7 +2454,7 @@ function extendSeed(db, rnd) {
   const today = db.meta.generatedAt, pick = a => a[Math.floor(rnd() * a.length)];
   const sid = (k, pre) => { db.seq[k] = (db.seq[k] || 0) + 1; return pre + db.seq[k]; };
   const syncedAt = addDays(today, -1) + 'T06:15';
-  db.meta.schema = 4;
+  db.meta.schema = 5;
   Object.assign(db, { aircraft: [], components: [], salesPlan: {}, checklists: [], docs: [], clTemplates: clTemplatesSeed() });
   db.sync = { source: 'Operator fleet & M&E database (simulated)', schedule: 'Automatic every 15 minutes, plus “Check now”', lastSyncAt: syncedAt, runs: [] };
   const mkAc = o => { const a = Object.assign({ id: sid('aircraft', 'ac'), source: 'OPERATOR', syncedAt, fpsNote: '' }, o); db.aircraft.push(a); return a; };
@@ -2907,12 +2913,12 @@ Object.assign(ACT, {
   'plan-pick': el => { UI.plan.cid = el.dataset.id; renderModal(); },
   'plan-back': () => { UI.plan.cid = ''; renderModal(); },
   'plan-remove': () => {
-    const st = UI.plan, c = component(plannedAt(st.acId, st.pos)); if (!canPlan(st.acId)) { toast('Only a coordinator of this project changes its plan.', true); return; }
+    const st = UI.plan, c = component(plannedAt(st.acId, st.pos)); if (!canPlan(st.acId)) { toast('Only the Document Coordinator of this project or a manager changes its plan.', true); return; }
     planApply([[st.acId, st.pos, '']], 'S/N ' + c.sn + ' removed from ' + acName(aircraft(st.acId)) + ' · ' + posInfo(st.pos).short + '.');
     UI.modal = null; UI.plan = null; toast('Removed from the plan. The component itself did not move.'); render();
   },
   'plan-apply': el => {
-    const st = UI.plan; if (!canPlan(st.acId)) { toast('Only a coordinator of this project changes its plan.', true); return; }
+    const st = UI.plan; if (!canPlan(st.acId)) { toast('Only the Document Coordinator of this project or a manager changes its plan.', true); return; }
     const c = component(st.cid), from = planIndex().get(c.id) || null, curId = plannedAt(st.acId, st.pos), occ = curId && curId !== c.id ? component(curId) : null;
     const here = acName(aircraft(st.acId)) + ' · ' + posInfo(st.pos).short;
     if (el.dataset.mode === 'swap' && occ && from) planApply([[st.acId, st.pos, c.id], [from.acId, from.pos, occ.id]], 'swap: S/N ' + c.sn + ' → ' + here + ', S/N ' + occ.sn + ' → ' + acName(aircraft(from.acId)) + ' · ' + posInfo(from.pos).short + '.');
@@ -2998,7 +3004,7 @@ function seedChecklistsAndDocs(db, rnd, sid) {
 }
 const initials = uid => { const u = user(uid); if (!u) return ''; const w = u.name.split(' '); return (w[0].charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase(); };
 const checklist = id => byId(S.db.checklists, id);
-const canEditChecklist = (uid, p) => !!p && !isClosedProject(p) && (isCoordinator(uid, p) || projTasks(p.id).some(t => t.assigneeId === uid));
+const canEditChecklist = (uid, p) => !!p && !isClosedProject(p) && (runsProject(uid, p) || projTasks(p.id).some(t => t.assigneeId === uid));
 const markCls = m => ({ '+': 'm-ok', '−': 'm-no', '?': 'm-q', '!': 'm-x' }[m] || 'm-no');
 UI.mx = { type: 'REDELIVERY', st: 'ACTIVE', quick: '', r: 0, c: 0, coordEdit: null, tsort: 'name' };
 function mxModel() {
@@ -3198,7 +3204,7 @@ function undoWrap(table) {
   });
 }
 function clRow(el) { const cl = checklist(el.dataset.cl); return { cl, row: cl.rows.find(r => r.id === el.dataset.row), p: project(cl.projectId) }; }
-function clGuard(p) { if (!canEditChecklist(S.me, p)) { toast('Only coordinators and users with a task on ' + pLabel(p) + ' can fill in its checklists.', true); return false; } return true; }
+function clGuard(p) { if (!canEditChecklist(S.me, p)) { toast('Only the Document Coordinator, managers and users with a task on ' + pLabel(p) + ' can fill in its checklists.', true); return false; } return true; }
 Object.assign(ACT, {
   'mx-cell': el => {
     const r = +el.dataset.r, c = +el.dataset.c; mxSetCursor(r, c);
@@ -3284,7 +3290,7 @@ Object.assign(CHG, {
 })();
 const DBL = {
   'mx-open': el => { mxSetCursor(+el.dataset.r, +el.dataset.c); if (!UI.mx.quick) mxAct('open'); },
-  'mx-coord-edit': el => { const p = project(el.dataset.pid); if (!canEditProject(S.me, p)) { toast(why(S.me, p) || 'Only a coordinator of this project changes coordinators.', true); return; } UI.mx.coordEdit = { pid: el.dataset.pid, k: el.dataset.k }; render(); const s = document.querySelector('[data-act-change="mx-coord"]'); if (s) s.focus(); }
+  'mx-coord-edit': el => { const p = project(el.dataset.pid); if (!canEditProject(S.me, p)) { toast(why(S.me, p) || 'Only the Document Coordinator of this project or a manager changes coordinators.', true); return; } if (el.dataset.k === 'docCoordId' && !canSetDocCoord(S.me)) { toast('Only a manager changes the Document Coordinator.', true); return; } UI.mx.coordEdit = { pid: el.dataset.pid, k: el.dataset.k }; render(); const s = document.querySelector('[data-act-change="mx-coord"]'); if (s) s.focus(); }
 };
 document.addEventListener('dblclick', ev => { const el = ev.target.closest('[data-dbl]'); if (el && DBL[el.dataset.dbl]) { ev.preventDefault(); DBL[el.dataset.dbl](el); } });
 document.addEventListener('input', ev => { if (ev.target.id === 'pal-q') { UI.pal.q = ev.target.value; UI.pal.i = 0; document.getElementById('pal-res').innerHTML = palList(); } });
@@ -3650,13 +3656,13 @@ function docRefText(p, node) { return nodeName(p, node).slice(0, 140); }
 const docTask = d => d.taskId ? task(d.taskId) : null;
 const docResp = d => { const t = docTask(d); return t ? t.assigneeId : d.uid; };
 const canManageBible = (uid, p) => canEditProject(uid, p);
-const canEditDoc = (uid, d) => { const p = project(d.projectId); if (!p || isClosedProject(p) || isCp(uid)) return false; return isCoordinator(uid, p) || docResp(d) === uid; };
+const canEditDoc = (uid, d) => { const p = project(d.projectId); if (!p || isClosedProject(p) || isCp(uid)) return false; return runsProject(uid, p) || docResp(d) === uid; };
 const DOC_TONE = { MISSING: 'b-red', RECEIVED: 'b-amber', REVIEWED: 'b-green', 'N/A': '' };
 Object.assign(A, {
   setDoc(id, k, v) {
     const d = byId(S.db.docs, id); if (!d) return 'Document not found.';
     const p = project(d.projectId);
-    if (!canEditDoc(S.me, d)) return isCp(S.me) ? 'The counterparty sees the index without statuses and cannot change it.' : why(S.me, p) || 'Only a coordinator of ' + pLabel(p) + ' or the person responsible for this item (' + uname(docResp(d)) + ') can change it.';
+    if (!canEditDoc(S.me, d)) return isCp(S.me) ? 'The counterparty sees the index without statuses and cannot change it.' : why(S.me, p) || 'Only the Document Coordinator of ' + pLabel(p) + ', a manager or the person responsible for this item (' + uname(docResp(d)) + ') can change it.';
     if (k === 'uid' && d.taskId) return 'This item follows its task — reassign the task "' + task(d.taskId).name + '" instead.';
     if (d[k] === v) return '';
     const old = d[k]; d[k] = v;
@@ -3793,7 +3799,7 @@ function docFindings(p, node, list) {
       : '<div class="empty">No finding is tied to this branch. Right-click an item to raise one.</div>') + '</div>';
 }
 function docFiles(p, node, files) {
-  const cp = isCp(S.me), up = !cp && isActiveProject(p) && (isCoordinator(S.me, p) || hasTaskOn(S.me, p));
+  const cp = isCp(S.me), up = !cp && isActiveProject(p) && (runsProject(S.me, p) || hasTaskOn(S.me, p));
   return '<div class="panel"><div class="ph"><h4 class="grow">Files of this branch</h4>' + (up && node ? '<label class="btn sm">Attach file<input type="file" hidden data-act-change="dc-upload" data-pid="' + p.id + '" data-node="' + esc(node) + '"></label>' : '') + '</div>' +
     (files.length ? '<table class="t"><tbody>' + files.map(f => '<tr data-ctx="file" data-pid="' + p.id + '" data-node="' + esc(f.docNode) + '" data-fid="' + f.id + '"><td>📄 ' + esc(f.name) + '</td><td class="small faint">' + esc(docCodeLabel(f.docNode)) + '</td><td class="small">' + esc(uname(f.uploadedBy)) + ' · ' + esc(f.at.replace('T', ' ')) + '</td><td>' + (f.shared ? '<span class="badge b-green">shared</span>' : '') + '</td><td class="r"><button class="btn sm ghost" data-act="download" data-id="' + f.id + '">Download</button></td></tr>').join('') + '</tbody></table>'
       : '<div class="empty">' + (node ? 'No file attached to this branch.' : 'Choose a section or item to attach files.') + '</div>') + '</div>';
@@ -3819,7 +3825,7 @@ function ctxOpen(ev, el) {
   const f = m.querySelector('button:not([disabled])'); if (f) f.focus();
 }
 function raiseAt(pid, node, extra) {
-  const p = project(pid); if (!canCreateOil(S.me, p)) { toast('Only a coordinator of ' + pLabel(p) + ' (or its counterparty, when shared) raises findings.', true); return; }
+  const p = project(pid); if (!canCreateOil(S.me, p)) { toast('Managers, the coordinators and people with a task on ' + pLabel(p) + ' (or its counterparty, when shared) raise findings.', true); return; }
   const docs = nodeDocs(p, node), d = node && !isSecNode(p, node) ? docOf(pid, node) : null, t = d ? docTask(d) : null;
   const cats = {}; docs.forEach(x => { cats[x.cat] = (cats[x.cat] || 0) + 1; });
   const cat = d ? d.cat : Object.keys(cats).sort((a, b) => cats[b] - cats[a])[0] || '';
@@ -3858,7 +3864,7 @@ Object.assign(CHG, {
   'dc-set': el => { const k = el.dataset.k; done(A.setDoc(el.dataset.id, k, el.value), k === 'st' ? 'Status → ' + el.value + '.' : ''); if (k !== 'st') render(); },
   'dc-hist': el => { UI.dc.hist = el.checked; render(); },
   'dc-upload': el => { const f = el.files[0]; if (!f) return; const p = project(el.dataset.pid);
-    if (!(isCoordinator(S.me, p) || hasTaskOn(S.me, p)) || isClosedProject(p)) { toast('Coordinators and people with a task on ' + pLabel(p) + ' attach files.', true); return; }
+    if (!(runsProject(S.me, p) || hasTaskOn(S.me, p)) || isClosedProject(p)) { toast('The Document Coordinator, managers and people with a task on ' + pLabel(p) + ' attach files.', true); return; }
     S.db.files.push({ id: nidp('file', 'f'), projectId: p.id, name: f.name, fileType: fileKind(f.name), size: f.size, uploadedBy: S.me, at: stamp(), docNode: el.dataset.node, shared: false });
     logAct(p.id, 'File “' + f.name + '” attached to ' + nodeName(p, el.dataset.node) + '.'); saveDb(); toast('File attached (details only in the demo).'); render(); }
 });
@@ -3963,7 +3969,7 @@ function oilImportPlan(pid, rows, r0) {
     }
     const allowed = cp ? (o.raisedByUserId === S.me ? ['category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'counterpartyStatus', 'ballInCourt'] : ['response', 'counterpartyStatus', 'ballInCourt'])
       : canEditOil(S.me, o) ? ['category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'status', 'closureCat', 'ballInCourt', 'targetDate', 'ownerId', 'exceptionNote'] : null;
-    if (!allowed) { out.push(Object.assign(row, { action: 'SKIP', itemNo: o.itemNo, o, msg: 'Only the owner (' + uname(o.ownerId) + ') or a coordinator changes #' + o.itemNo })); return; }
+    if (!allowed) { out.push(Object.assign(row, { action: 'SKIP', itemNo: o.itemNo, o, msg: 'Only the owner (' + uname(o.ownerId) + '), the Document Coordinator or a manager changes #' + o.itemNo })); return; }
     Object.keys(row.f).forEach(key => {
       const nv = row.f[key]; if (nv === '' || nv == null || key === 'findingType' || key === 'raisedBy') return;
       if (String(nv) === String(o[key] == null ? '' : o[key])) return;
