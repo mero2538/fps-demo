@@ -1071,6 +1071,9 @@ input.in.b{font-weight:600;font-family:var(--display)}
 .tlrow .mlbl.late{color:var(--red)} .tlrow .mlbl.done{color:var(--green)}
 .lmap{height:320px;border:1px solid var(--line-2);border-radius:var(--r-s);z-index:0}
 .lmap .leaflet-popup-content{font-size:12.5px;line-height:1.5}
+.stcl .grip{cursor:grab;color:var(--ink-3);font-size:15px;padding:2px 4px;user-select:none}
+.stcl tr.sthead td{background:#F2F6F8}
+.stcl tr.dropat td{box-shadow:inset 0 2px 0 var(--blue)}
 
 </style>
 </head>
@@ -3892,7 +3895,7 @@ function checklistPanel(p, clId, base) {
   }).join('');
   const share = ed ? '<button class="btn sm ' + (cl.cpVisible ? 'primary' : '') + '" data-act="cl-cpvis" data-cl="' + cl.id + '" title="' + (p.counterparty ? 'The counterparty sees it only while the project is shared with it' : 'Set the counterparty of the project first') + '">' + (cl.cpVisible ? '👁 Visible to ' + esc(p.counterparty || 'counterparty') : 'Make visible to the counterparty') + '</button>' : '';
   return tabs + create +
-    '<div class="panel"><div class="ph"><h3 class="grow">' + esc(cl.name) + '</h3>' + share + '<span class="small faint">' + esc(cl.findingType) + ' · created ' + fmtDate(cl.at) + ' by ' + esc(uname(cl.createdBy)) + '</span></div>' +
+    '<div class="panel"><div class="ph"><h3 class="grow">' + esc(cl.name) + '</h3>' + clXlsxButtons(cl, p) + share + '<span class="small faint">' + esc(cl.findingType) + ' · created ' + fmtDate(cl.at) + ' by ' + esc(uname(cl.createdBy)) + '</span></div>' +
     (cl.cpVisible && !cp && !p.shared ? '<div class="caution" style="margin:10px 14px 0">The project itself is not shared with ' + esc(p.counterparty || 'a counterparty') + ' yet, so they cannot see this checklist. Share the project on its Main information tab.</div>' : '') +
     (cp ? '<div class="note" style="margin:10px 14px 0">Shared by ' + esc(uname(cl.createdBy)) + '. You mark and note only in the highlighted column. Findings are raised on the OIL screen.</div>' : '') +
     '<div class="pb"><div class="row wrap mb"><label class="f grow"><span>Search items</span><input class="in" data-f="cl.q" value="' + esc(f.q) + '"></label>' + fsel('cl.mark', 'Show mark', opts(MARKS.map(m => [m, m + '  ' + MARK_INFO[m]]), f.mark, 'All')) + '</div>' +
@@ -4516,7 +4519,7 @@ function docRight(p, node, base) {
   const findings = nodeOil(p, node), files = S.db.files.filter(f => f.projectId === p.id && f.docNode && (!node || f.docNode === node || (sec && docs.some(d => d.code === f.docNode))) && (!cp || f.shared));
   const crumbs = '<div class="crumbs small">' + lnk(base.replace(/\/$/, ''), esc(pLabel(p))) + (item ? ' › ' + lnk(base + encodeURIComponent(item.sec), esc(secLabel(secOf(p, item.sec)))) : '') + (node ? ' › <b>' + esc(sec ? secLabel(sec) : docCodeLabel(item.code)) + '</b>' : '') + '</div>';
   const head = '<div class="row wrap mb">' + typeTag(p.type) + '<h3 class="grow">' + esc(node ? nodeName(p, node) : pLabelLong(p)) + '</h3>' +
-    (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="dc-raise" data-pid="' + p.id + '" data-node="' + esc(node) + '">+ Raise finding here</button>' : '') +
+    docXlsxButtons(p) + (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="dc-raise" data-pid="' + p.id + '" data-node="' + esc(node) + '">+ Raise finding here</button>' : '') +
     '<button class="btn" data-act="dc-findings" data-pid="' + p.id + '" data-node="' + esc(node) + '">Show in OIL</button></div>';
   return crumbs + head + (cp ? '' : lockNote(p)) + docSummary(p, node, docs, findings) + (node ? docTable(p, node, docs) : docSecTable(p, base)) + docFindings(p, node, findings) + docFiles(p, node, files);
 }
@@ -4967,6 +4970,219 @@ Object.assign(CHG, {
 });
 Object.assign(MODALS, { oilimp: oilImportModal, oilexp: oilExportModal });
 'use strict';
+const xlsxSafe = s => String(s || '').normalize('NFKD').replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
+function xlsxDownload(name, sheets) {
+  const wb = XLSX.utils.book_new();
+  sheets.forEach(([title, aoa, widths]) => { const ws = XLSX.utils.aoa_to_sheet(aoa); if (widths) ws['!cols'] = widths.map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, title); });
+  XLSX.writeFile(wb, name);
+}
+function xlsxRead(file, then) {
+  file.arrayBuffer().then(buf => {
+    let rows; try { const wb = XLSX.read(new Uint8Array(buf), { type: 'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }); }
+    catch (e) { toast('Could not read ' + file.name + ': ' + e.message, true); return; }
+    if (!rows.length) { toast(file.name + ' is empty.', true); return; }
+    then(rows);
+  });
+}
+const xHead = rows => rows[0].map(h => String(h).trim().toLowerCase());
+const xCell = (r, i) => i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim();
+UI.ximp = null;
+function ximpOpen(plan) { UI.ximp = plan; UI.modal = { kind: 'ximp' }; renderModal(); }
+function ximpModal() {
+  const w = UI.ximp; if (!w) return '';
+  const on = w.rows.filter(r => r.on), n = on.reduce((s, r) => s + r.changes.length, 0);
+  const body = '<div class="small faint mb">' + esc(w.source) + ' · ' + w.rows.length + ' row(s) with changes' + (w.skips.length ? ' · ' + w.skips.length + ' skipped' : '') + '. Untick a row to leave it as it is.</div>' +
+    (w.rows.length ? '<div class="tablewrap" style="max-height:52vh"><table class="t"><thead><tr><th style="width:30px"></th><th>' + esc(w.what) + '</th><th>Field</th><th>Now</th><th>After import</th></tr></thead><tbody>' +
+      w.rows.map((r, i) => r.changes.map((c, k) => '<tr class="' + (r.on ? '' : 'faint') + '">' + (k ? '<td></td><td></td>' : '<td><input type="checkbox" data-act="ximp-tog" data-i="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="Apply this row"></td><td>' + esc(r.label) + '</td>') +
+        '<td class="small">' + esc(c.f) + '</td><td>' + esc(c.from === '' ? '∅' : c.from) + '</td><td><b>' + esc(c.to === '' ? '∅' : c.to) + '</b></td></tr>').join('')).join('') + '</tbody></table></div>'
+      : '<div class="empty">Nothing to change: the file matches what is already here.</div>') +
+    (w.skips.length ? '<h4 class="mt">Skipped</h4><ul class="small">' + w.skips.slice(0, 60).map(s => '<li>' + esc(s) + '</li>').join('') + (w.skips.length > 60 ? '<li>… ' + (w.skips.length - 60) + ' more</li>' : '') + '</ul>' : '');
+  return modalShell(esc(w.title), body, '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="ximp-apply"' + (n ? '' : ' disabled') + '>Apply ' + n + ' change(s)</button>', true);
+}
+Object.assign(MODALS, { ximp: ximpModal });
+const DOC_XCOLS = ['Code', 'Section', 'Description', 'Status', 'Shared (+/−)', 'Responsible', 'Task', 'Open findings'];
+function docSheet(p) {
+  const cp = isCp(S.me), oil = projOil(p.id).filter(o => o.docCode && isOpenOil(o));
+  const head = cp ? ['Code', 'Section', 'Description'] : DOC_XCOLS;
+  const rows = [];
+  (p.bibleSecs || []).forEach(s => projDocs(p.id).filter(d => d.sec === s.key).forEach(d => {
+    const base = [docCodeLabel(d.code), secLabel(s), d.text];
+    rows.push(cp ? base : base.concat([d.st, d.sh ? '+' : '−', uname(docResp(d)) || '', d.taskId && task(d.taskId) ? task(d.taskId).name : '', oil.filter(o => o.docCode === d.code).length]));
+  }));
+  return [head].concat(rows);
+}
+const DOC_SHARED = { '+': true, 'yes': true, 'true': true, '1': true, '−': false, '-': false, 'no': false, 'false': false, '0': false };
+function docImportPlan(p, rows) {
+  const h = xHead(rows), ci = h.indexOf('code'), si = h.indexOf('status'), hi = h.findIndex(x => x.indexOf('shared') === 0);
+  if (ci < 0) return { err: 'No “Code” column found. Export the list first and fill in that file.' };
+  if (si < 0 && hi < 0) return { err: 'No “Status” or “Shared (+/−)” column found — nothing to import.' };
+  const byLabel = new Map(projDocs(p.id).map(d => [docCodeLabel(d.code).toUpperCase(), d]));
+  const out = [], skips = [], seen = new Set();
+  rows.slice(1).forEach((r, k) => {
+    const code = xCell(r, ci), line = 'Row ' + (k + 2); if (!code) return;
+    const d = byLabel.get(code.toUpperCase());
+    if (!d) { skips.push(line + ': code ' + code + ' is not in the index of ' + pLabel(p) + '.'); return; }
+    if (seen.has(d.id)) { skips.push(line + ': code ' + code + ' appears twice — only the first row is used.'); return; }
+    seen.add(d.id);
+    const ch = [], st = xCell(r, si).toUpperCase(), sh = xCell(r, hi).toLowerCase();
+    if (st && DOC_STATUS.indexOf(st) < 0) { skips.push(line + ' (' + code + '): status “' + xCell(r, si) + '” is not one of ' + DOC_STATUS.join(', ') + '.'); return; }
+    if (sh && !(sh in DOC_SHARED)) { skips.push(line + ' (' + code + '): shared must be + or −, not “' + xCell(r, hi) + '”.'); return; }
+    if (st && st !== d.st) ch.push({ f: 'Status', k: 'st', from: d.st, to: st, v: st });
+    if (sh && DOC_SHARED[sh] !== !!d.sh) ch.push({ f: 'Shared', k: 'sh', from: d.sh ? '+' : '−', to: DOC_SHARED[sh] ? '+' : '−', v: DOC_SHARED[sh] });
+    if (!ch.length) return;
+    if (!canEditDoc(S.me, d)) { skips.push(line + ' (' + code + '): ' + (why(S.me, p) || 'only the Document Coordinator, a manager or the item\'s responsible person (' + uname(docResp(d)) + ') changes it') + '.'); return; }
+    out.push({ id: d.id, label: docCodeLabel(d.code) + ' · ' + d.text.slice(0, 60), changes: ch, on: true });
+  });
+  return { rows: out, skips };
+}
+function docXlsxButtons(p) {
+  const imp = !isCp(S.me) && isActiveProject(p) && projDocs(p.id).some(d => canEditDoc(S.me, d));
+  return '<button class="btn" data-act="doc-xlsx-out" data-pid="' + p.id + '" title="The whole index of ' + esc(pLabel(p)) + ' as an Excel file">Export Excel</button>' +
+    (imp ? '<label class="btn" title="Read Status and Shared back from an exported file">Import Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="doc-xlsx-in" data-pid="' + p.id + '"></label>' : '');
+}
+function clCols(cl) { const cp = isCp(S.me); return cp ? cl.cols.filter(c => cpCol(c)) : cl.cols; }
+function clSheet(cl) {
+  const cp = isCp(S.me), cols = clCols(cl), showCp = !!cl.cpVisible;
+  const head = ['Row ID', 'Section', 'Item'].concat(cols.map(c => c.name)).concat(cp ? ['Your note'] : ['Note']).concat(!cp && showCp ? ['Counterparty note'] : []).concat(cp ? [] : ['OIL']);
+  let sec = ''; const rows = [];
+  cl.rows.forEach(r => {
+    if (r.type === 'head') { sec = r.text; return; }
+    const o = r.oilId ? oilItem(r.oilId) : null;
+    rows.push([r.id, sec, r.text].concat(cols.map(c => r.marks[c.id] || '')).concat(cp ? [r.cpNote || ''] : [r.note || '']).concat(!cp && showCp ? [r.cpNote || ''] : []).concat(cp ? [] : [o ? '#' + o.itemNo : '']));
+  });
+  return [head].concat(rows);
+}
+const MARK_IN = { '+': '+', '−': '−', '-': '−', '?': '?', '!': '!' };
+function clImportPlan(cl, rows) {
+  const p = project(cl.projectId), cp = isCp(S.me), h = xHead(rows), idI = h.indexOf('row id'), itI = h.indexOf('item');
+  const noteI = cp ? h.indexOf('your note') : h.indexOf('note'), cpNoteI = cp ? -1 : h.indexOf('counterparty note');
+  const cols = clCols(cl).map(c => ({ c, i: h.indexOf(c.name.toLowerCase()) })).filter(x => x.i > -1);
+  if (idI < 0 && itI < 0) return { err: 'No “Row ID” or “Item” column found. Export the checklist first and fill in that file.' };
+  if (!cols.length && noteI < 0) return { err: 'None of the mark columns (' + clCols(cl).map(c => c.name).join(', ') + ') or a note column was found.' };
+  if (cpNoteI > -1) {   }
+  const items = cl.rows.filter(r => r.type === 'item'), out = [], skips = [], seen = new Set();
+  const canNote = cp ? (cl.cpVisible && cpSees(S.me, p) && isActiveProject(p)) : canEditChecklist(S.me, p);
+  rows.slice(1).forEach((r, k) => {
+    const line = 'Row ' + (k + 2), id = xCell(r, idI), txt = xCell(r, itI); if (!id && !txt) return;
+    let row = id ? items.find(x => x.id === id) : null;
+    if (!row && txt) { const m = items.filter(x => x.text.toLowerCase() === txt.toLowerCase()); if (m.length === 1) row = m[0]; else if (m.length > 1) { skips.push(line + ': “' + txt + '” appears more than once in the checklist — keep the Row ID column to match it.'); return; } }
+    if (!row) { skips.push(line + ': item ' + (id ? id + ' ' : '') + (txt ? '“' + txt + '” ' : '') + 'is not in this checklist (new items are added on the screen, not by import).'); return; }
+    if (seen.has(row.id)) { skips.push(line + ': “' + row.text + '” appears twice — only the first row is used.'); return; }
+    seen.add(row.id);
+    const ch = [];
+    for (const x of cols) {
+      const raw = xCell(r, x.i); if (!raw) continue;
+      const v = MARK_IN[raw]; if (!v) { skips.push(line + ' (' + row.text + '): mark “' + raw + '” in ' + x.c.name + ' is not one of + − ? !.'); return; }
+      if ((row.marks[x.c.id] || '') === v) continue;
+      if (!canMarkCol(S.me, cl, x.c)) { skips.push(line + ' (' + row.text + '): you cannot mark the column “' + x.c.name + '”.'); continue; }
+      ch.push({ f: x.c.name, col: x.c.id, from: row.marks[x.c.id] || '', to: v });
+    }
+    const note = xCell(r, noteI), key = cp ? 'cpNote' : 'note';
+    if (noteI > -1 && note && note !== (row[key] || '')) { if (canNote) ch.push({ f: cp ? 'Your note' : 'Note', note: key, from: row[key] || '', to: note }); else skips.push(line + ' (' + row.text + '): you cannot change the note.'); }
+    if (ch.length) out.push({ id: row.id, label: row.text, changes: ch, on: true });
+  });
+  return { rows: out, skips };
+}
+function clXlsxButtons(cl, p) {
+  const cp = isCp(S.me), imp = cp ? (cl.cpVisible && cpSees(S.me, p) && isActiveProject(p)) : canEditChecklist(S.me, p);
+  return '<button class="btn sm" data-act="cl-xlsx-out" data-cl="' + cl.id + '">Export Excel</button>' +
+    (imp ? '<label class="btn sm" title="Read marks and notes back from an exported file">Import Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="cl-xlsx-in" data-cl="' + cl.id + '"></label>' : '');
+}
+function clTplSheet(t) { let sec = ''; const out = [['Section', 'Item']]; t.rows.forEach(r => { if (r.type === 'head') sec = r.text; else out.push([sec, r.text]); }); return out; }
+function btTplSheet(bt) {
+  const head = ['Section', 'Section title', 'Per engine', 'Code', 'Description'].concat(TYPE_KEYS.map(k => 'Task — ' + PROJECT_TYPES[k].label));
+  const out = [head];
+  bt.sections.forEach(s => s.items.forEach(it => out.push([s.key, s.title, s.perEngine ? 'yes' : '', it.code, it.text].concat(TYPE_KEYS.map(k => ((bt.links || {})[k] || {})[it.code] || '')))));
+  return out;
+}
+function btFromSheet(rows) {
+  const h = xHead(rows), I = n => h.indexOf(n), si = I('section'), ti = I('section title'), ei = I('per engine'), ci = I('code'), di = I('description');
+  if (si < 0 || ci < 0 || di < 0) return { err: 'The sheet needs the columns Section, Code and Description (Section title, Per engine and the Task columns are optional).' };
+  const tcols = TYPE_KEYS.map(k => [k, h.indexOf(('task — ' + PROJECT_TYPES[k].label).toLowerCase())]).filter(x => x[1] > -1);
+  const secs = [], links = {}, skips = [], warns = [], codes = new Set(); TYPE_KEYS.forEach(k => { links[k] = {}; });
+  rows.slice(1).forEach((r, k) => {
+    const line = 'Row ' + (k + 2), key = xCell(r, si).toUpperCase(), code = xCell(r, ci).toUpperCase(), text = xCell(r, di);
+    if (!key && !code && !text) return;
+    if (!key || !code || !text) { skips.push(line + ': Section, Code and Description are all needed.'); return; }
+    if (codes.has(code)) { skips.push(line + ': code ' + code + ' is used twice — only the first row is kept.'); return; }
+    codes.add(code);
+    let s = secs.find(x => x.key === key);
+    if (!s) { s = { key, title: xCell(r, ti) || key, perEngine: /^(yes|y|true|1|x)$/i.test(xCell(r, ei)), items: [] }; secs.push(s); }
+    s.items.push({ code, text });
+    tcols.forEach(([type, i]) => { const n = xCell(r, i); if (!n) return; links[type][code] = n; if (btTaskNames(type, s.perEngine).indexOf(n) < 0) warns.push(line + ': task “' + n + '” is not (yet) a DOCUMENT task of the ' + PROJECT_TYPES[type].label + ' template — link kept, shown as such in Settings.'); });
+  });
+  if (!secs.length) return { err: 'No item rows found under the headers.' };
+  return { sections: secs, links, skips, warns, items: codes.size };
+}
+const tplRowsFrom = res => { const rows = []; res.sections.forEach(([h, items]) => { rows.push({ type: 'head', text: h }); items.forEach(t => rows.push({ type: 'item', text: t })); }); return rows; };
+function undoSnap(before, label) { UNDO.past.push({ json: before, label }); if (UNDO.past.length > 40) UNDO.past.shift(); UNDO.future = []; }
+Object.assign(ACT, {
+  'ximp-tog': el => { const r = UI.ximp.rows[+el.dataset.i]; r.on = !r.on; renderModal(); },
+  'ximp-apply': () => {
+    const w = UI.ximp; if (!w) return;
+    const res = XIMP_APPLY[w.kind](w); UI.ximp = null; UI.modal = null; render(); toast(res);
+  },
+  'doc-xlsx-out': el => { const p = project(el.dataset.pid); xlsxDownload('FPS_documents_' + xlsxSafe(pLabel(p)) + '.xlsx', [['Documents', docSheet(p), isCp(S.me) ? [14, 34, 70] : [14, 34, 70, 11, 12, 20, 34, 13]]]); },
+  'cl-xlsx-out': el => { const cl = checklist(el.dataset.cl), p = project(cl.projectId); xlsxDownload('FPS_checklist_' + xlsxSafe(pLabel(p) + '_' + cl.name) + '.xlsx', [['Checklist', clSheet(cl), [10, 26, 50]]]); },
+  'st-cl-xlsx-out': () => { const t = curCl(); xlsxDownload('FPS_checklist_template_' + xlsxSafe(t.name) + '.xlsx', [['Template', clTplSheet(t), [30, 60]]]); },
+  'st-bt-xlsx-out': () => { const bt = curBt(); xlsxDownload('FPS_document_index_template_' + xlsxSafe(bt.name) + '.xlsx', [['Template', btTplSheet(bt), [9, 30, 10, 10, 70].concat(TYPE_KEYS.map(() => 34))]]); }
+});
+const XIMP_APPLY = {
+  doc(w) {
+    let n = 0, bad = []; w.rows.filter(r => r.on).forEach(r => r.changes.forEach(c => { const e = A.setDoc(r.id, c.k, c.v); if (e) bad.push(e); else n++; }));
+    return n + ' document change(s) applied' + (bad.length ? '; ' + bad.length + ' refused: ' + bad[0] : '.');
+  },
+  cl(w) {
+    const cl = checklist(w.clId), p = project(cl.projectId); let n = 0;
+    w.rows.filter(r => r.on).forEach(r => { const row = cl.rows.find(x => x.id === r.id); r.changes.forEach(c => { if (c.col) row.marks[c.col] = c.to; else row[c.note] = c.to; n++; }); });
+    logAct(p.id, 'Checklist “' + cl.name + '”: ' + n + ' change(s) imported from ' + w.source + '.'); saveDb();
+    return n + ' checklist change(s) applied.';
+  }
+};
+Object.assign(CHG, {
+  'doc-xlsx-in': el => {
+    const f = el.files[0], p = project(el.dataset.pid); el.value = ''; if (!f) return;
+    xlsxRead(f, rows => { const plan = docImportPlan(p, rows); if (plan.err) { toast(plan.err, true); return; }
+      ximpOpen({ kind: 'doc', title: 'Import document statuses — ' + pLabel(p), what: 'Document', source: f.name, rows: plan.rows, skips: plan.skips }); });
+  },
+  'cl-xlsx-in': el => {
+    const f = el.files[0], cl = checklist(el.dataset.cl); el.value = ''; if (!f) return;
+    xlsxRead(f, rows => { const plan = clImportPlan(cl, rows); if (plan.err) { toast(plan.err, true); return; }
+      ximpOpen({ kind: 'cl', clId: cl.id, title: 'Import checklist — ' + cl.name, what: 'Item', source: f.name, rows: plan.rows, skips: plan.skips }); });
+  },
+  'st-cl-xlsx-in': el => {
+    const f = el.files[0], mode = el.dataset.mode; el.value = ''; if (!f || !mgrGuard()) return;
+    xlsxRead(f, rows => {
+      const res = clRowsFromSheet(rows); if (res.err) { toast(res.err, true); return; }
+      const before = JSON.stringify(S.db);
+      if (mode === 'replace') {
+        const t = curCl(); if (!confirm('Replace the ' + t.rows.length + ' rows of “' + t.name + '” with ' + res.sections.length + ' section(s) and ' + res.items + ' item(s) from ' + f.name + '? Checklists already made keep their own rows.')) return;
+        t.rows = tplRowsFrom(res); saveDb(); undoSnap(before, 'Checklist template “' + t.name + '” replaced from Excel'); render(); toast('Template rows replaced from ' + f.name + '.');
+      } else {
+        const t = { id: nextIdIn(S.db.clTemplates, 'clt'), name: f.name.replace(/\.[^.]+$/, ''), findingType: 'DOCUMENT', cols: [{ id: 'mark', name: 'Status' }], rows: tplRowsFrom(res) };
+        S.db.clTemplates.push(t); UI.st.cl = t.id; saveDb(); undoSnap(before, 'Checklist template “' + t.name + '” created from Excel'); render(); toast('Template “' + t.name + '” created: ' + res.items + ' item(s).');
+      }
+    });
+  },
+  'st-bt-xlsx-in': el => {
+    const f = el.files[0], mode = el.dataset.mode; el.value = ''; if (!f || !mgrGuard()) return;
+    xlsxRead(f, rows => {
+      const res = btFromSheet(rows); if (res.err) { toast(res.err, true); return; }
+      const nl = Object.keys(res.links).reduce((s, k) => s + Object.keys(res.links[k]).length, 0);
+      const notes = res.skips.concat(res.warns), sum = res.sections.length + ' section(s), ' + res.items + ' item(s), ' + nl + ' task link(s)' + (notes.length ? '.\n\n' + res.skips.length + ' row(s) skipped, ' + res.warns.length + ' warning(s):\n• ' + notes.slice(0, 8).join('\n• ') + (notes.length > 8 ? '\n…' : '') : '.');
+      const before = JSON.stringify(S.db);
+      if (mode === 'replace') {
+        const bt = curBt(); if (!confirm('Replace “' + bt.name + '” with ' + sum + '\n\nAircraft that already started keep their own copy.')) return;
+        bt.sections = res.sections; bt.links = res.links; btChanged(bt); undoSnap(before, 'Document index template “' + bt.name + '” replaced from Excel'); render(); toast('Template replaced from ' + f.name + ' (v' + bt.version + ').');
+      } else {
+        if (!confirm('Create a new template from ' + f.name + ': ' + sum)) return;
+        const bt = { id: nextIdIn(S.db.bibleTemplates, 'bt'), name: f.name.replace(/\.[^.]+$/, ''), desc: 'Imported from ' + f.name + '.', version: 1, sections: res.sections, links: res.links };
+        S.db.bibleTemplates.push(bt); UI.st.bt = bt.id; saveDb(); undoSnap(before, 'Document index template “' + bt.name + '” created from Excel'); render(); toast('Template “' + bt.name + '” created.');
+      }
+    });
+  }
+});
+'use strict';
 UI.st = { bt: 'bt1', ptype: 'REDELIVERY', cl: 'clt1' };
 const SETTINGS_TABS = [['tasks', 'Task templates'], ['bible', 'Document index templates'], ['checklists', 'Checklists & reference lists'], ['users', 'Users'], ['database', 'Database']];
 function nextIdIn(list, pre) { let n = 0; list.forEach(x => { const m = new RegExp('^' + pre + '(\\d+)$').exec(x.id); if (m) n = Math.max(n, +m[1]); }); return pre + (n + 1); }
@@ -4990,6 +5206,7 @@ function stBible() {
   const list = '<div class="panel"><div class="ph"><h3 class="grow">Templates</h3></div><div class="pb col" style="gap:4px">' +
     T.map(t => '<button class="btn ' + (t.id === bt.id ? 'primary' : 'ghost') + '" style="justify-content:space-between;text-align:left" data-act="st-bt" data-id="' + t.id + '"><span>' + esc(t.name) + '</span><span class="small num">v' + t.version + ' · ' + t.sections.reduce((s, x) => s + x.items.length, 0) + ' items</span></button>').join('') +
     '<div class="row mt"><button class="btn sm" data-act="st-bt-copy">Copy “' + esc(bt.name) + '”</button>' + (T.length > 1 ? '<button class="btn sm danger" data-act="st-bt-del">Delete</button>' : '') + '</div>' +
+    '<div class="row wrap mt"><button class="btn sm" data-act="st-bt-xlsx-out" title="Sections, codes, descriptions and the task link per project type">Export Excel</button><label class="btn sm" title="A new template from an Excel file (Section, Section title, Per engine, Code, Description, Task — type)">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-bt-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace “' + esc(bt.name) + '” with the file; aircraft already started keep their copy">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-bt-xlsx-in" data-mode="replace"></label></div>' +
     '<div class="small faint mt">Coordinators choose a template when a project starts. A change here reaches only aircraft that start a project afterwards; every aircraft keeps its own copy, and coordinators add or remove items on it.</div></div></div>';
   const head = '<div class="panel mb"><div class="pb"><div class="row wrap"><label class="f grow"><span>Template name</span><input class="in" id="st-bt-name" value="' + esc(bt.name) + '" data-enter="st-bt-rename"></label><button class="btn" data-act="st-bt-rename">Rename</button>' +
     '<span class="badge" id="st-bt-ver">v' + bt.version + '</span><span class="small faint">Used by ' + btUse(bt).length + ' aircraft</span></div>' +
@@ -5019,18 +5236,56 @@ function stChecklists() {
     T.map(x => '<button class="btn ' + (x.id === t.id ? 'primary' : 'ghost') + '" style="justify-content:space-between;text-align:left" data-act="st-cl" data-id="' + x.id + '"><span>' + esc(x.name) + '</span><span class="small">' + x.findingType.toLowerCase() + '</span></button>').join('') +
     '<div class="row mt"><input class="in grow" id="st-cl-newname" placeholder="New template name — Enter" data-enter="st-cl-new"><button class="btn sm" data-act="st-cl-new">New</button></div>' +
     '<div class="row mt"><button class="btn sm" data-act="st-cl-copy">Copy</button>' + (T.length > 1 ? '<button class="btn sm danger" data-act="st-cl-del">Delete</button>' : '') + '</div>' +
+    '<div class="row wrap mt"><button class="btn sm" data-act="st-cl-xlsx-out" title="Section + Item of “' + esc(t.name) + '”">Export Excel</button><label class="btn sm" title="A new template from an Excel file with the columns Section and Item">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace the rows of “' + esc(t.name) + '” with the file">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="replace"></label></div>' +
     '<div class="small faint mt">Users start a checklist from one of these, from a blank list or from an Excel file (Section + Item). Checklists already made keep their own rows.</div></div></div>';
   const ed = '<div class="panel"><div class="pb"><div class="row wrap"><label class="f grow"><span>Name</span><input class="in" data-act-change="st-cl-name" value="' + esc(t.name) + '"></label>' +
     '<label class="f"><span>Findings raised from it</span><select class="in" data-act-change="st-cl-ft">' + opts(['DOCUMENT', 'PHYSICAL'], t.findingType) + '</select></label></div>' +
     '<div class="small faint">Mark columns: ' + t.cols.map(c => '<span class="badge' + (c.cp ? ' b-violet' : '') + '">' + esc(c.name) + '</span>').join(' ') + '</div>' +
     '<label class="switch mt"><input type="checkbox" data-act-change="st-cl-cp"' + (hasCp ? ' checked' : '') + '><span>Reserve a column for the counterparty (it marks and notes only there)</span></label></div>' +
-    '<table class="t"><tbody>' + t.rows.map((r, i) => '<tr><td style="width:90px">' + (r.type === 'head' ? '<span class="badge b-blue">Section</span>' : '<span class="small faint">Item</span>') + '</td>' +
-      '<td><input class="in' + (r.type === 'head' ? ' b' : '') + '" data-act-change="st-cl-text" data-i="' + i + '" value="' + esc(r.text) + '"></td><td class="r"><button class="btn sm ghost" data-act="st-cl-del-row" data-i="' + i + '" aria-label="Remove row">✕</button></td></tr>').join('') + '</tbody></table>' +
+    '<div class="small faint" style="padding:0 14px 6px">Drag a row by ⠿ or use ↑ ↓ to move it; a section moves with its items. “Section” moves an item to the end of another section.</div>' +
+    '<table class="t stcl"><tbody>' + t.rows.map((r, i) => { const heads = t.rows.map((x, k) => x.type === 'head' ? [k, x.text] : null).filter(Boolean), sec = clSecOf(t.rows, i);
+      return '<tr data-drop="stcl" data-i="' + i + '" class="' + (r.type === 'head' ? 'sthead' : '') + '"><td style="width:26px"><span class="grip" draggable="true" data-drag="stcl" data-i="' + i + '" title="Drag to move" aria-hidden="true">⠿</span></td>' +
+      '<td style="width:80px">' + (r.type === 'head' ? '<span class="badge b-blue">Section</span>' : '<span class="small faint">Item</span>') + '</td>' +
+      '<td><input class="in' + (r.type === 'head' ? ' b' : '') + '" data-act-change="st-cl-text" data-i="' + i + '" value="' + esc(r.text) + '"></td>' +
+      '<td style="width:200px">' + (r.type === 'item' && heads.length ? '<select class="in" data-act-change="st-cl-sec" data-i="' + i + '" aria-label="Section of this item">' + (sec < 0 ? opt('-1', '— before the first section —', '-1') : '') + heads.map(h => opt(h[0], h[1], sec)).join('') + '</select>' : '') + '</td>' +
+      '<td class="r nowrap"><button class="btn sm ghost" data-act="st-cl-move" data-i="' + i + '" data-d="-1" title="Move up" aria-label="Move up"' + (clCanMove(t.rows, i, -1) ? '' : ' disabled') + '>↑</button><button class="btn sm ghost" data-act="st-cl-move" data-i="' + i + '" data-d="1" title="Move down" aria-label="Move down"' + (clCanMove(t.rows, i, 1) ? '' : ' disabled') + '>↓</button>' +
+      '<button class="btn sm ghost" data-act="st-cl-del-row" data-i="' + i + '" aria-label="Remove row">✕</button></td></tr>'; }).join('') + '</tbody></table>' +
     '<div class="pb"><div class="row"><input class="in grow" id="st-cl-head" placeholder="New section — Enter adds" data-enter="st-cl-add-head"><button class="btn sm" data-act="st-cl-add-head">Add section</button></div>' +
     '<div class="row mt"><textarea class="in grow" id="st-cl-item" rows="1" placeholder="New item under the last section — Ctrl+Enter adds" data-enter-mod="st-cl-add-item"></textarea><button class="btn sm" data-act="st-cl-add-item">Add item</button></div></div></div>';
   return '<div class="grid2" style="grid-template-columns:300px 1fr;align-items:start">' + list + ed + '</div>';
 }
 const curCl = () => byId(S.db.clTemplates, UI.st.cl) || S.db.clTemplates[0];
+function clSecOf(rows, i) { for (let k = i; k >= 0; k--) if (rows[k].type === 'head') return k; return -1; }
+function clBlock(rows, i) { let e = i + 1; while (e < rows.length && rows[e].type !== 'head') e++; return [i, e]; }
+function clCanMove(rows, i, d) {
+  if (rows[i].type === 'item') return d < 0 ? i > 0 : i < rows.length - 1;
+  return d < 0 ? clSecOf(rows, i - 1) >= 0 : clBlock(rows, i)[1] < rows.length;
+}
+function clMove(rows, i, d) {
+  if (rows[i].type === 'item') { const j = i + d; if (j < 0 || j >= rows.length) return false; [rows[i], rows[j]] = [rows[j], rows[i]]; return true; }
+  const [a, b] = clBlock(rows, i), blk = rows.slice(a, b);
+  if (d < 0) { const pa = clSecOf(rows, a - 1); if (pa < 0) return false; rows.splice(a, b - a); rows.splice(pa, 0, ...blk); return true; }
+  if (b >= rows.length) return false; const nb = clBlock(rows, b)[1]; rows.splice(a, b - a); rows.splice(nb - blk.length, 0, ...blk); return true;
+}
+function clToSection(rows, i, h) {
+  const it = rows.splice(i, 1)[0]; if (h > i) h--;
+  let end; if (h < 0) { end = rows.findIndex(r => r.type === 'head'); if (end < 0) end = rows.length; } else end = clBlock(rows, h)[1];
+  rows.splice(end, 0, it);
+}
+function clDrop(rows, from, to) {
+  if (from === to) return false;
+  const down = to > from;
+  if (rows[from].type === 'item') {
+    const it = rows.splice(from, 1)[0]; let k = to;
+    if (!down && rows[k] && rows[k].type === 'head') k++;
+    rows.splice(k, 0, it); return true;
+  }
+  const [a, b] = clBlock(rows, from); if (to >= a && to < b) return false;
+  const blk = rows.splice(a, b - a), t2 = down ? to - blk.length : to;
+  let ts = clSecOf(rows, t2), at;
+  if (ts < 0) { at = rows.findIndex(r => r.type === 'head'); if (at < 0) at = rows.length; } else at = down ? clBlock(rows, ts)[1] : ts;
+  rows.splice(at, 0, ...blk); return true;
+}
 function stUsers() {
   const orgs = S.db.refs.counterparties;
   const row = u => {
@@ -5076,6 +5331,8 @@ Object.assign(ACT, {
   'st-cl-copy': () => { if (!mgrGuard()) return; const t = curCl(), c = JSON.parse(JSON.stringify(t)); c.id = nextIdIn(S.db.clTemplates, 'clt'); c.name = t.name + ' (copy)'; S.db.clTemplates.push(c); UI.st.cl = c.id; saveDb(); render(); toast('Template copied.'); },
   'st-cl-del': () => { if (!mgrGuard()) return; const t = curCl(); if (!confirm('Delete the checklist template “' + t.name + '”? Checklists made from it stay as they are.')) return;
     S.db.clTemplates = S.db.clTemplates.filter(x => x !== t); UI.st.cl = (S.db.clTemplates[0] || {}).id; saveDb(); render(); toast('Template deleted.'); },
+  'st-cl-move': el => { if (!mgrGuard()) return; if (clMove(curCl().rows, +el.dataset.i, +el.dataset.d)) { saveDb(); render(); } },
+  'st-cl-dnd': el => { if (!mgrGuard()) return; if (clDrop(curCl().rows, +el.dataset.from, +el.dataset.to)) { saveDb(); render(); toast('Moved.'); } },
   'st-cl-del-row': el => { if (!mgrGuard()) return; const t = curCl(); t.rows.splice(+el.dataset.i, 1); saveDb(); render(); },
   'st-cl-add-head': () => { if (!mgrGuard()) return; const v = (val('st-cl-head') || '').trim(); if (!v) { toast('Type the section title first.', true); return; } curCl().rows.push({ type: 'head', text: v }); saveDb(); render(); const n = document.getElementById('st-cl-item'); if (n) n.focus(); },
   'st-cl-add-item': () => { if (!mgrGuard()) return; const t = curCl(), v = (val('st-cl-item') || '').trim(); if (!v) { toast('Type the item first.', true); return; }
@@ -5103,6 +5360,7 @@ Object.assign(CHG, {
   'st-bt-link': el => { if (!mgrGuard()) { render(); return; } const b = curBt(), type = UI.st.ptype; b.links = b.links || {}; b.links[type] = b.links[type] || {};
     if (el.value) b.links[type][el.dataset.code] = el.value; else delete b.links[type][el.dataset.code];
     btChanged(b, el.dataset.code + (el.value ? ' → ' + el.value.replace('{n}', 'n') : ' has no task now (responsible person)') + ' for ' + PROJECT_TYPES[type].label + '.'); },
+  'st-cl-sec': el => { if (!mgrGuard()) { render(); return; } const t = curCl(), h = +el.value, name = h < 0 ? 'before the first section' : t.rows[h].text; clToSection(t.rows, +el.dataset.i, h); saveDb(); render(); toast('Item moved to “' + name + '”.'); },
   'st-cl-name': el => { if (!mgrGuard()) { render(); return; } const v = el.value.trim(); if (!v) { render(); return; } curCl().name = v; saveDb(); render(); },
   'st-cl-ft': el => { if (!mgrGuard()) { render(); return; } curCl().findingType = el.value; saveDb(); render(); },
   'st-cl-text': el => { if (!mgrGuard()) { render(); return; } const r = curCl().rows[+el.dataset.i], v = el.value.trim(); if (!v) { el.value = r.text; return; } r.text = v; saveDb(); },
@@ -5134,6 +5392,11 @@ document.addEventListener('keydown', ev => {
 });
 const closeModalBase = closeModal;
 closeModal = function () { const d = UI.dirtyBehind; UI.dirtyBehind = false; closeModalBase(); if (d) render(); };
+let stDrag = null;
+document.addEventListener('dragstart', ev => { const g = ev.target.closest && ev.target.closest('[data-drag="stcl"]'); if (!g) return; stDrag = +g.dataset.i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(stDrag)); const tr = g.closest('tr'); if (tr && ev.dataTransfer.setDragImage) ev.dataTransfer.setDragImage(tr, 10, 10); });
+document.addEventListener('dragover', ev => { if (stDrag == null) return; const tr = ev.target.closest && ev.target.closest('tr[data-drop="stcl"]'); if (!tr) return; ev.preventDefault(); document.querySelectorAll('tr.dropat').forEach(x => x !== tr && x.classList.remove('dropat')); tr.classList.add('dropat'); });
+document.addEventListener('drop', ev => { if (stDrag == null) return; const tr = ev.target.closest && ev.target.closest('tr[data-drop="stcl"]'); const from = stDrag; stDrag = null; if (!tr) return; ev.preventDefault(); ACT['st-cl-dnd']({ dataset: { from, to: tr.dataset.i } }); });
+document.addEventListener('dragend', () => { stDrag = null; document.querySelectorAll('tr.dropat').forEach(x => x.classList.remove('dropat')); });
 undoWrap(ACT); undoWrap(CHG);
 
 </script>
