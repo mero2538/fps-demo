@@ -1074,6 +1074,25 @@ input.in.b{font-weight:600;font-family:var(--display)}
 .stcl .grip{cursor:grab;color:var(--ink-3);font-size:15px;padding:2px 4px;user-select:none}
 .stcl tr.sthead td{background:#F2F6F8}
 .stcl tr.dropat td{box-shadow:inset 0 2px 0 var(--blue)}
+.ostrips{display:flex;flex-direction:column}
+.ostrip{display:grid;grid-template-columns:34px 6px minmax(190px,1.4fr) 80px 110px 120px 120px 100px minmax(200px,1.6fr);align-items:center;gap:10px;padding:8px 14px 8px 6px;border-bottom:1px solid var(--line-2)}
+.ostrip.head{font-size:11.5px;color:var(--ink-3);padding-top:6px;padding-bottom:6px;background:#F7F9F9}
+.ostrip:not(.head):hover{background:#F7FAFB}
+.ostrip [data-act="go"]{cursor:pointer;min-width:0}
+.ostrip .who b{font-size:14px}
+.ostrip .band2{align-self:stretch;border-radius:3px}
+.ostrip .star{border:0;background:none;font-size:20px;line-height:1;color:var(--ink-3);cursor:pointer;padding:2px}
+.ostrip .star.on{color:#B8860B}
+.ostrip .star:focus-visible{outline:2px solid var(--blue);border-radius:4px}
+.ostrip .tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.tagc{display:inline-flex;align-items:center;gap:3px;border-radius:10px;padding:1px 8px;font-size:12px;line-height:18px;border:1px solid transparent;white-space:nowrap}
+.tagc button{border:0;background:none;color:inherit;cursor:pointer;font-size:11px;padding:0 0 0 2px;opacity:.75}
+.tagf{cursor:pointer;margin:2px}
+.tagf.on{border-color:currentColor;font-weight:600;box-shadow:inset 0 0 0 1px currentColor}
+.ostrip .tagin{width:96px;flex:none;padding:2px 6px;font-size:12px}
+.swatch{width:20px;height:20px;border-radius:50%;border:2px solid;margin-right:4px;cursor:pointer;vertical-align:middle}
+.swatch.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+@media (max-width:980px){ .ostrip{grid-template-columns:30px 6px 1fr 70px;row-gap:4px} .ostrip>*:nth-child(n+5):not(.tags){display:none} .ostrip .tags{grid-column:3 / -1} }
 
 </style>
 </head>
@@ -1130,11 +1149,6 @@ const FLEET_STATUS = { IN_OPERATION: 'In operation', LEFT_FLEET: 'Left fleet', N
 const OUTCOME = { DELIVERY: 'IN_OPERATION', NEW_AIRBUS: 'IN_OPERATION', NEW_BOEING: 'IN_OPERATION', REDELIVERY: 'LEFT_FLEET', SALES: 'LEFT_FLEET' };
 const START_TYPES = { NEW: ['DELIVERY', 'NEW_AIRBUS', 'NEW_BOEING'], NOT_IN_FLEET: ['DELIVERY', 'NEW_AIRBUS', 'NEW_BOEING'], IN_OPERATION: ['REDELIVERY', 'SALES'], LEFT_FLEET: ['DELIVERY'] };
 const OIL_STATUS = ['OPEN', 'PENDING', 'CLOSED', 'EXCEPTION'];
-const OIL_CLOSURE = {
-  A: 'A · Must close before Technical Acceptance',
-  B: 'B · Must close before delivery / transfer',
-  C: 'C · May be carried forward as an accepted exception'
-};
 function referenceData() {
   return {
     counterparties: [['Aerolease Capital', 'Lessor'], ['Meridian Aircraft Partners', 'Lessor'], ['Bluesky Leasing', 'Lessor'], ['Northwind Aviation Finance', 'Lessor'], ['Altair Lease Co.', 'Lessor'], ['Kestrel Air Holdings', 'Buyer'], ['Northstar Delivery Centre', 'Manufacturer']],
@@ -1376,9 +1390,9 @@ function buildSeed() {
   const pick = a => a[Math.floor(rnd() * a.length)];
   const today = todayISO();
   const db = {
-    meta: { schema: 5, app: 'FPS — Fleet Project System', demoVersion: '1.5.0', supportedVersion: '1.5.0', generatedAt: today },
+    meta: { schema: 6, app: 'FPS — Fleet Project System', demoVersion: '1.5.0', supportedVersion: '1.5.0', generatedAt: today },
     users: users(), refs: referenceData(), templates: templates(),
-    projects: [], milestones: [], tasks: [], oil: [], comments: [], files: [], notes: [], notifications: [], activity: [],
+    prefs: {}, projects: [], milestones: [], tasks: [], oil: [], comments: [], files: [], notes: [], notifications: [], activity: [],
     seq: { project: 0, milestone: 0, task: 0, oil: 0, comment: 0, file: 0, note: 0, notification: 0, activity: 0, oilItemNo: 1000 }
   };
   const id = k => k.charAt(0) + (++db.seq[k]);
@@ -1468,6 +1482,7 @@ function buildSeed() {
   addManual(14, 'Customs Pre-clearance File', 'DOCUMENT', 'INDEPENDENT', '', 0, '', 'u3', 4, 'Due date not yet known — appears under "No Due Date".');
   const rt = db.tasks.find(t => t.projectId === db.projects[0].id && t.name.startsWith('HT Component'));
   if (rt) { rt.assigneeId = 'u3'; rt.assignedDate = addDays(today, -4); rt.status = 'OPEN'; rt.completedDate = ''; log(db.projects[0].id, 'u1', 'Task "' + rt.name + '" reassigned Zeynep Polat → Burcu Şahin (new Assignment Date ' + rt.assignedDate + ').', rt.assignedDate); }
+  const noteOil = [];
   const internalUsers = ['u3', 'u4', 'u5', 'u7', 'u8', 'u10', 'u6'];
   db.projects.forEach((p, pi) => {
     if (p.status === 'NOT STARTED' && pi !== 4) return;
@@ -1481,7 +1496,7 @@ function buildSeed() {
       let status = 'OPEN';
       if (p.status === 'COMPLETED') status = rnd() < 0.85 ? 'CLOSED' : 'EXCEPTION';
       else { const r = rnd(); status = s[3] ? (r < 0.6 ? 'CLOSED' : r < 0.8 ? 'PENDING' : 'OPEN') : (r < 0.6 ? 'OPEN' : r < 0.85 ? 'PENDING' : 'EXCEPTION'); }
-      const closure = rnd() < 0.45 ? 'A' : rnd() < 0.6 ? 'B' : 'C';
+      const flag = rnd() < 0.45 ? 1 : rnd() < 0.6 ? 2 : 3;
       const raisedBy = rnd() < 0.8 ? 'INTERNAL' : 'COUNTERPARTY';
       const owner = pick(internalUsers);
       const relTask = db.tasks.filter(t => t.projectId === p.id && t.type === ft);
@@ -1493,7 +1508,6 @@ function buildSeed() {
         zone: ft === 'PHYSICAL' ? String(100 + Math.floor(rnd() * 7) * 100 + Math.floor(rnd() * 9) * 10) : '',
         finding: s[2], response: status === 'OPEN' && rnd() < 0.5 ? '' : s[3] || (status === 'PENDING' ? 'Under review, will revert.' : ''),
         status, counterpartyStatus: status === 'CLOSED' ? 'CLOSED' : status === 'EXCEPTION' ? 'ACCEPTED' : 'OPEN',
-        closureCat: closure,
         ballInCourt: status === 'CLOSED' || status === 'EXCEPTION' ? 'NONE' : (raisedBy === 'INTERNAL' ? (rnd() < 0.65 ? 'COUNTERPARTY' : 'INTERNAL') : 'INTERNAL'),
         raisedBy, raisedByUserId: raisedBy === 'INTERNAL' ? owner : '', ownerId: owner,
         raisedDate, targetDate: ta ? ta.date : p.plannedDelivery,
@@ -1502,7 +1516,7 @@ function buildSeed() {
         taskId: task ? task.id : '', milestoneId: ta ? ta.id : ''
       };
       if (item.closedDate > today) item.closedDate = today;
-      db.oil.push(item);
+      db.oil.push(item); if (flag === 1) noteOil.push(item);
     }
   });
   const cm = (entity, eid, uid, text, day) => db.comments.push({ id: id('comment'), entity, entityId: eid, userId: uid, text, at: at(day, 11 + Math.floor(rnd() * 6)) });
@@ -1534,9 +1548,9 @@ function buildSeed() {
     const t = db.tasks.find(x => x.id === c.entityId); if (!t || t.assigneeId === c.userId) return;
     note(t.assigneeId, 'Comment', 'New comment on "' + t.name + '".', '#/app/task/' + t.id, c.at.slice(0, 10), false);
   });
-  db.oil.filter(o => o.closureCat === 'A' && (o.status === 'OPEN' || o.status === 'PENDING')).slice(0, 8).forEach(o => {
+  noteOil.filter(o => o.status === 'OPEN' || o.status === 'PENDING').slice(0, 8).forEach(o => {
     const p = db.projects.find(x => x.id === o.projectId);
-    [p.docCoordId, p.physCoordId].filter((v, i, a) => a.indexOf(v) === i).forEach(u => note(u, 'OIL', 'Category A finding #' + o.itemNo + ' is open on ' + label(p) + '.', '#/app/oil/' + o.id, o.raisedDate, rnd() < 0.3));
+    [p.docCoordId, p.physCoordId].filter((v, i, a) => a.indexOf(v) === i).forEach(u => note(u, 'OIL', 'Finding #' + o.itemNo + ' is still open on ' + label(p) + '.', '#/app/oil/' + o.id, o.raisedDate, rnd() < 0.3));
   });
   extendSeed(db, rnd);
   db.notifications.sort((a, b) => b.at.localeCompare(a.at));
@@ -1549,7 +1563,7 @@ const S = { db: null, me: 'u1', today: todayISO() };
 function loadDb() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 5) { S.db = db; return; } }
+    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 6) { S.db = db; return; } }
   } catch (e) {   }
   S.db = buildSeed(); saveDb();
 }
@@ -1664,8 +1678,7 @@ function projProgress(pid) {
     dueSoon: ts.filter(t => ['Due Today', 'Upcoming'].indexOf(dueBucket(t)) > -1).length,
     unassigned: ts.filter(t => t.status === 'OPEN' && !t.assigneeId).length,
     lateMs: ms.filter(m => msState(m) === 'late').length,
-    oilOpen: projOil(pid).filter(o => o.status === 'OPEN' || o.status === 'PENDING').length,
-    oilA: projOil(pid).filter(o => o.closureCat === 'A' && (o.status === 'OPEN' || o.status === 'PENDING')).length
+    oilOpen: projOil(pid).filter(o => o.status === 'OPEN' || o.status === 'PENDING').length
   };
 }
 function nextMilestone(pid) { return projMilestones(pid).find(m => !m.completed) || null; }
@@ -1674,7 +1687,7 @@ function attentionReasons(p) {
   const g = projProgress(p.id), out = [];
   if (g.lateMs) out.push(g.lateMs + ' late milestone' + (g.lateMs > 1 ? 's' : ''));
   if (g.overdue >= 3) out.push(g.overdue + ' overdue tasks');
-  if (g.oilA) out.push(g.oilA + ' open Cat. A finding' + (g.oilA > 1 ? 's' : ''));
+  if (g.oilOpen) out.push(g.oilOpen + ' open finding' + (g.oilOpen > 1 ? 's' : ''));
   const d = diffDays(p.plannedDelivery, S.today);
   if (d >= 0 && d <= 21 && g.taskPct < 70) out.push('Delivery in ' + d + ' days at ' + g.taskPct + ' % tasks');
   if (!p.location) out.push('No location');
@@ -1760,11 +1773,11 @@ const A = {
     const m = milestone(mid), p = project(m.projectId);
     if (!canEditProject(S.me, p)) return why(S.me, p);
     if (done && m.key === 'TA' && !force) {
-      const openA = projOil(p.id).filter(o => o.closureCat === 'A' && (o.status === 'OPEN' || o.status === 'PENDING'));
-      if (openA.length) return 'CONFIRM:' + openA.length;
+      const open = projOil(p.id).filter(o => o.status === 'OPEN' || o.status === 'PENDING');
+      if (open.length) return 'CONFIRM:' + open.length;
     }
     m.completed = done; m.completedDate = done ? S.today : '';
-    logAct(p.id, 'Milestone "' + m.name + '" marked ' + (done ? 'completed' : 'not completed') + (force ? ' (with open Category A OIL findings — coordinator override)' : '') + '.');
+    logAct(p.id, 'Milestone "' + m.name + '" marked ' + (done ? 'completed' : 'not completed') + (force ? ' (with open OIL findings — override)' : '') + '.');
     if (done) autoStart(p, 'milestone reached');
     saveDb(); return '';
   },
@@ -1857,14 +1870,13 @@ const A = {
       o = { id: nid('oil'), itemNo: ++S.db.seq.oilItemNo, projectId: p.id, raisedDate: S.today, raisedBy: 'INTERNAL', raisedByUserId: S.me, closedDate: '', counterpartyStatus: 'OPEN' };
       S.db.oil.push(o);
     }
-    ['findingType', 'category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'status', 'closureCat', 'ballInCourt', 'ownerId', 'targetDate', 'taskId', 'exceptionNote', 'docCode', 'counterpartyStatus'].forEach(k => { if (f[k] !== undefined) o[k] = f[k]; });
+    ['findingType', 'category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'status', 'ballInCourt', 'ownerId', 'targetDate', 'taskId', 'exceptionNote', 'docCode', 'counterpartyStatus'].forEach(k => { if (f[k] !== undefined) o[k] = f[k]; });
     if (!o.photos) o.photos = [];
     if (!o.milestoneId) { const ta = projMilestones(p.id).find(m => m.key === 'TA'); o.milestoneId = ta ? ta.id : ''; }
     if (o.status === 'CLOSED' || o.status === 'EXCEPTION') { o.ballInCourt = 'NONE'; if (!o.closedDate) o.closedDate = S.today; }
     else o.closedDate = '';
     logAct(p.id, (oid ? 'Updated' : 'Raised') + ' OIL #' + o.itemNo + ' (' + o.findingType + ' · ' + o.category + ')' + (wasStatus && wasStatus !== o.status ? ' status ' + wasStatus + ' → ' + o.status : '') + '.');
     if (!oid) notify(o.ownerId, 'OIL', 'You own new OIL finding #' + o.itemNo + ' on ' + pLabel(p) + '.', '#/app/oil/' + o.id);
-    if (!oid && o.closureCat === 'A') notifyCoords(p, 'OIL', 'Category A finding #' + o.itemNo + ' raised on ' + pLabel(p) + '.', '#/app/oil/' + o.id);
     if (!oid && o.ballInCourt === 'COUNTERPARTY') notifyCp(p, 'OIL', 'New finding #' + o.itemNo + ' on ' + pLabel(p) + ' waits for your answer.', '#/app/oil/' + o.id);
     S.lastOil = o.id;
     saveDb(); return '';
@@ -1881,7 +1893,7 @@ const A = {
     let o = o0;
     if (!o) {
       o = { id: nid('oil'), itemNo: ++S.db.seq.oilItemNo, projectId: p.id, raisedDate: S.today, raisedBy: 'COUNTERPARTY', raisedByUserId: S.me, closedDate: '', status: 'OPEN', counterpartyStatus: 'OPEN',
-        closureCat: 'B', ballInCourt: 'INTERNAL', ownerId: p.docCoordId || p.physCoordId, targetDate: (projMilestones(p.id).find(m => m.key === 'TA') || {}).date || p.plannedDelivery, taskId: '', exceptionNote: '', response: '', photos: [], docCode: '' };
+        ballInCourt: 'INTERNAL', ownerId: p.docCoordId || p.physCoordId, targetDate: (projMilestones(p.id).find(m => m.key === 'TA') || {}).date || p.plannedDelivery, taskId: '', exceptionNote: '', response: '', photos: [], docCode: '' };
       S.db.oil.push(o);
     }
     const changed = [];
@@ -2013,7 +2025,7 @@ const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round
 const UI = {
   pf: { q: '', type: '', status: 'ACTIVE', lessor: '', fleet: '', location: '', coord: '', sort: 'plannedDelivery', dir: 1 },
   tx: { q: '', project: '', type: '', milestone: '', assignee: '', status: 'OPEN', bucket: '', from: '', to: '', sort: 'dueDate', dir: 1 },
-  oil: { q: '', project: '', ftype: '', category: '', status: '', ball: '', cat: '', owner: '', doc: '', sel: {}, sort: 'itemNo', dir: -1 },
+  oil: { q: '', project: '', ftype: '', category: '', status: '', ball: '', owner: '', doc: '', sel: {}, sort: 'itemNo', dir: -1 },
   wl: { scale: 'daily' }, prod: { days: 90, user: '' }, db: { table: 'projects' }, tpl: { id: 'tpl-redelivery' },
   notif: 'unread', modal: null
 };
@@ -2023,7 +2035,6 @@ const pStatus = s => '<span class="badge ' + (s === 'COMPLETED' ? 'b-green' : s 
 const tStatus = s => '<span class="badge ' + (s === 'COMPLETED' ? 'b-green' : 'b-blue') + '">' + s + '</span>';
 const bucketBadge = t => { const b = dueBucket(t); return '<span class="badge ' + bucketTone[b] + '">' + b + '</span>'; };
 const oilStatus = s => '<span class="badge ' + ({ OPEN: 'b-red', PENDING: 'b-amber', CLOSED: 'b-green', EXCEPTION: 'b-violet' }[s]) + '">' + s + '</span>';
-const catTag = c => '<span class="cat ' + c + '" title="' + esc(OIL_CLOSURE[c]) + '">Cat ' + c + '</span>';
 const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(l) + '</option>';
 const opts = (list, cur, blank) => (blank != null ? opt('', blank, cur) : '') + list.map(x => Array.isArray(x) ? opt(x[0], x[1], cur) : opt(x, x, cur)).join('');
 const userOpts = (cur, blank) => opts(workUsers().map(u => [u.id, u.name]), cur, blank);
@@ -2275,11 +2286,27 @@ function pTasks(p) {
     '<div class="panel tablewrap"><table class="t">' + TASK_HEAD(false) + '<tbody>' + ts.map(t => taskRow(t, false)).join('') + '</tbody></table></div>';
 }
 function pOil(p) {
-  const list = projOil(p.id);
-  return '<div class="row mb"><div class="grow">' + oilSummary(list, p.id) + '</div></div>' +
-    '<div class="row mb"><div class="grow small faint">Counterparty for this project: <b>' + esc(PROJECT_TYPES[p.type].counterparty) + '</b>. OIL findings are tracked separately and do not count in Workload.</div>' +
-    (canImportOil(S.me, p) ? '<button class="btn" data-act="oil-import" data-id="' + p.id + '">Import…</button>' : '') + '<button class="btn" data-act="oil-export" data-id="' + p.id + '">Export…</button>' +
-    (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="new-oil" data-id="' + p.id + '">+ Raise finding</button>' : '') + '</div>' + oilTable(list.sort((a, b) => b.itemNo - a.itemNo), false);
+  if (UI.oil.project !== p.id) { Object.assign(UI.oil, { q: '', ftype: '', category: '', status: '', ball: '', owner: '', doc: '', sel: {} }); UI.oil.project = p.id; }
+  const f = UI.oil, cp = isCp(S.me), R = S.db.refs, rows = oilFiltered().sort((a, b) => b.itemNo - a.itemNo);
+  const base = projOil(p.id).filter(o => !f.ftype || o.findingType === f.ftype);
+  const cats = f.ftype ? R.oilCategories[f.ftype] : [...R.oilCategories.DOCUMENT, ...R.oilCategories.PHYSICAL];
+  const ticked = Object.keys(f.sel || {}).filter(k => f.sel[k] && oilItem(k)).length;
+  return '<div class="row mb wrap"><div class="grow small faint">' + (cp ? 'Answer in “Response”, set your own status, pass the ball back, or raise a new finding. The text of our findings stays ours.' : 'Counterparty for this project: <b>' + esc(PROJECT_TYPES[p.type].counterparty) + '</b>. OIL findings are tracked separately and do not count in Workload.') + '</div>' +
+    (canImportOil(S.me, p) ? '<button class="btn" data-act="oil-import" data-id="' + p.id + '">Import…</button>' : '') +
+    '<button class="btn" data-act="oil-export" data-id="' + p.id + '">Export…' + (ticked ? ' <span class="badge b-blue">' + ticked + ' ticked</span>' : '') + '</button>' +
+    (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="new-oil" data-id="' + p.id + '">+ Raise finding</button>' : '') + '</div>' +
+    '<div class="grid2"><div class="panel"><div class="ph"><h3 class="grow">Findings by category and status</h3><span class="small faint">Click a number to filter</span></div><div class="pb" style="overflow:auto">' + oilSummary(base, p.id) + '</div></div>' +
+    '<div class="panel"><div class="ph"><h3 class="grow">Who must act next</h3></div><div class="pb">' + oilBallPanel(base) + '</div></div></div>' +
+    '<div class="filters mt">' +
+      '<label class="f grow" style="min-width:200px"><span>Search (item no, reference, P/N, S/N, text)</span><input class="in" data-f="oil.q" value="' + esc(f.q) + '"></label>' +
+      fsel('oil.ftype', 'Finding Type', opts(['DOCUMENT', 'PHYSICAL'], f.ftype, 'Any')) +
+      fsel('oil.category', 'Category', opts(cats, f.category, 'Any')) +
+      fsel('oil.status', 'Status', opts([['OPENISH', 'Open + Pending (active)'], ...OIL_STATUS.map(s => [s, s])], f.status, 'Any')) +
+      fsel('oil.ball', 'Ball in court', opts([['INTERNAL', 'Our action'], ['COUNTERPARTY', 'Counterparty'], ['NONE', 'None (closed)']], f.ball, 'Any')) +
+      (cp ? '' : fsel('oil.owner', 'Owner', userOpts(f.owner, 'Any'))) +
+      (f.doc ? '<span class="chip on" title="Findings tied to this document branch">Document: ' + esc(f.doc === '*' ? 'any index item' : nodeName(p, f.doc)) + ' <button class="btn sm ghost" data-act="oil-doc-clear" aria-label="Remove the document filter">✕</button></span>' : '') +
+      '<button class="btn sm ghost" data-act="clear-oil">Clear</button></div>' +
+    '<div class="row mb"><div class="small faint grow">' + rows.length + ' of ' + projOil(p.id).length + ' finding(s)' + (ticked ? ' · ' + ticked + ' ticked <a href="#" data-act="oil-untick">untick all</a>' : '') + '</div></div>' + oilTable(rows, false);
 }
 function pFiles(p) {
   const cp = isCp(S.me), fs = S.db.files.filter(f => f.projectId === p.id && (!cp || f.shared)), ed = canEditProject(S.me, p);
@@ -2302,7 +2329,7 @@ function pNotes(p) {
   const comments = S.db.comments.filter(c => c.entity === 'task' && (task(c.entityId) || {}).projectId === p.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
   return '<div class="grid2">' + block('PROJECT', 'Project Notes') + block('AGREEMENT', 'Agreement Notes') + '</div>' +
     '<div class="panel mt"><div class="ph"><h3>Latest task comments in this project</h3></div><div class="pb"><div class="thread">' +
-    (comments.length ? comments.map(c => '<div class="c"><div class="h">' + esc(uname(c.userId)) + ' on <a href="#/app/task/' + c.entityId + '">' + esc(task(c.entityId).name) + '</a> · ' + esc(c.at.replace('T', ' ')) + '</div><div>' + esc(c.text) + '</div></div>').join('') : '<div class="faint">No comments yet.</div>') + '</div></div></div>';
+    (comments.length ? comments.map(c => '<div class="c"><div class="h">' + esc(uname(c.userId)) + ' on <a href="#" data-act="open-task" data-id="' + c.entityId + '">' + esc(task(c.entityId).name) + '</a> · ' + esc(c.at.replace('T', ' ')) + '</div><div>' + esc(c.text) + '</div></div>').join('') : '<div class="faint">No comments yet.</div>') + '</div></div></div>';
 }
 function pHistory(p) {
   const acts = S.db.activity.filter(a => a.projectId === p.id).sort((a, b) => b.at.localeCompare(a.at));
@@ -2358,7 +2385,7 @@ function viewMyTasks() {
     groups.map(g => '<div class="panel mt" id="mt-' + g[0].replace(/ /g, '') + '"><div class="ph"><h3 class="grow">' + g[0] + '</h3><span class="badge ' + bucketTone[g[0]] + '">' + g[1].length + '</span></div>' +
       (g[1].length ? '<table class="t"><thead><tr><th>Project / MSN</th><th>Task</th><th>Type</th><th>Milestone</th><th>Due Date</th><th class="r">Weight</th><th>Status</th><th></th></tr></thead><tbody>' +
         (g[0] === 'Completed' ? g[1].slice(-15).reverse() : g[1]).map(t => { const p = project(t.projectId), ms = t.milestoneId ? milestone(t.milestoneId) : null;
-          return '<tr><td>' + lnk('#/app/project/' + p.id + '/tasks', esc(pLabelLong(p))) + '</td><td>' + lnk('#/app/task/' + t.id, '<b>' + esc(t.name) + '</b>') + '</td><td><span class="badge ' + (t.type === 'DOCUMENT' ? 'b-blue' : 'b-mag') + '">' + t.type + '</span></td><td class="small">' + (ms ? esc(ms.name) : '—') + '</td><td class="num">' + fmtDate(t.dueDate) + '</td><td class="r num">' + t.weight + '</td><td>' + tStatus(t.status) + '</td><td>' +
+          return '<tr><td>' + lnk('#/app/project/' + p.id + '/tasks', esc(pLabelLong(p))) + '</td><td>' + '<a href="#" data-act="open-task" data-id="' + t.id + '"><b>' + esc(t.name) + '</b></a>' + '</td><td><span class="badge ' + (t.type === 'DOCUMENT' ? 'b-blue' : 'b-mag') + '">' + t.type + '</span></td><td class="small">' + (ms ? esc(ms.name) : '—') + '</td><td class="num">' + fmtDate(t.dueDate) + '</td><td class="r num">' + t.weight + '</td><td>' + tStatus(t.status) + '</td><td>' +
             (t.status === 'OPEN' ? '<button class="btn sm" data-act="task-status" data-id="' + t.id + '" data-s="COMPLETED">Complete</button>' : '<button class="btn sm" data-act="task-status" data-id="' + t.id + '" data-s="OPEN">Reopen</button>') + '</td></tr>'; }).join('') +
         '</tbody></table>' : '<div class="empty">Nothing here.</div>') + '</div>').join('') + '</div>';
 }
@@ -2453,7 +2480,7 @@ function viewTower() {
     '<div class="pb">' + towerTimeline(act) + '<div class="small faint mt">Drag the chart or use the scroll bar to move in time. It opens with today in the middle.</div></div></div>' +
     '<div class="grid2 mt"><div class="panel"><div class="ph"><h3 class="grow">Unassigned tasks</h3><span class="badge b-amber">' + unassigned.length + '</span></div><div class="tablewrap" style="max-height:420px"><table class="t"><thead><tr><th>Project</th><th>Task</th><th>Due</th><th>Assign to</th></tr></thead><tbody>' +
       (unassigned.length ? unassigned.map(t => { const p = project(t.projectId), ok = canManageTask(S.me, t);
-        return '<tr><td>' + typeTag(p.type) + ' ' + esc(pLabel(p)) + '</td><td>' + lnk('#/app/task/' + t.id, esc(t.name)) + ' <span class="faint small">W ' + t.weight + '</span></td><td class="num small">' + fmtDate(t.dueDate) + '</td><td><select class="in" data-act-change="assign" data-id="' + t.id + '" ' + (ok ? '' : 'disabled title="' + esc(why(S.me, p)) + '"') + '>' + userOpts('', '— choose —') + '</select></td></tr>'; }).join('') : '<tr><td colspan="4" class="empty">Every open task has an owner.</td></tr>') +
+        return '<tr><td>' + typeTag(p.type) + ' ' + esc(pLabel(p)) + '</td><td>' + '<a href="#" data-act="open-task" data-id="' + t.id + '">' + esc(t.name) + '</a>' + ' <span class="faint small">W ' + t.weight + '</span></td><td class="num small">' + fmtDate(t.dueDate) + '</td><td><select class="in" data-act-change="assign" data-id="' + t.id + '" ' + (ok ? '' : 'disabled title="' + esc(why(S.me, p)) + '"') + '>' + userOpts('', '— choose —') + '</select></td></tr>'; }).join('') : '<tr><td colspan="4" class="empty">Every open task has an owner.</td></tr>') +
     '</tbody></table></div><div class="pb small faint">Selects are enabled only on projects you coordinate. Switch user at the top to try.</div></div>' +
     '<div class="panel"><div class="ph"><h3 class="grow">Locations</h3></div><div class="pb">' + locationMap(act) + '</div></div></div>' +
     '<div class="panel mt"><div class="ph"><h3 class="grow">Team Workload today</h3>' + lnk('#/app/workload', 'Capacity view') + '</div><div class="pb" style="columns:2">' +
@@ -2502,7 +2529,6 @@ function oilFiltered(list) {
     if (f.category && o.category !== f.category) return false;
     if (f.status === 'OPENISH' ? !(o.status === 'OPEN' || o.status === 'PENDING') || !isActiveProject(p) : f.status && o.status !== f.status) return false;
     if (f.ball && o.ballInCourt !== f.ball) return false;
-    if (f.cat && o.closureCat !== f.cat) return false;
     if (f.owner && o.ownerId !== f.owner) return false;
     if (f.q && [o.itemNo, o.reference, o.partNo, o.serialNo, o.finding, o.response, pLabelLong(p)].join(' ').toLocaleLowerCase('en').indexOf(f.q.toLocaleLowerCase('en')) < 0) return false;
     return true;
@@ -2523,55 +2549,24 @@ function oilSummary(list, pid) {
 }
 function oilTable(list, showProject) {
   const sel = UI.oil.sel || {}, all = list.length && list.every(o => sel[o.id]);
-  return '<div class="panel tablewrap" style="max-height:none"><table class="t"><thead><tr><th class="c" data-act="noop"><input type="checkbox" data-act-change="oil-tick-all" title="Tick all findings in this list"' + (all ? ' checked' : '') + ' aria-label="Tick all"></th>' + sortTh('oil', 'itemNo', 'Item No') + (showProject ? sortTh('oil', 'project', 'Project') : '') + '<th>Type</th>' + sortTh('oil', 'category', 'Category') + '<th>Reference · P/N · S/N</th><th>Document</th><th>Finding</th><th>Response / remark</th>' + sortTh('oil', 'status', 'Status') + '<th>Ball in court</th><th>Closure</th><th>Owner</th>' + sortTh('oil', 'raisedDate', 'Raised') + sortTh('oil', 'targetDate', 'Target') + '</tr></thead><tbody>' +
+  return '<div class="panel tablewrap" style="max-height:none"><table class="t"><thead><tr><th class="c" data-act="noop"><input type="checkbox" data-act-change="oil-tick-all" title="Tick all findings in this list"' + (all ? ' checked' : '') + ' aria-label="Tick all"></th>' + sortTh('oil', 'itemNo', 'Item No') + (showProject ? sortTh('oil', 'project', 'Project') : '') + '<th>Type</th>' + sortTh('oil', 'category', 'Category') + '<th>Reference · P/N · S/N</th><th>Document</th><th>Finding</th><th>Response / remark</th>' + sortTh('oil', 'status', 'Status') + '<th>Ball in court</th><th>Owner</th>' + sortTh('oil', 'raisedDate', 'Raised') + sortTh('oil', 'targetDate', 'Target') + '</tr></thead><tbody>' +
     (list.length ? list.map(o => { const p = project(o.projectId), age = diffDays(o.closedDate || S.today, o.raisedDate), np = (o.photos || []).length;
       return '<tr class="click' + (sel[o.id] ? ' ticked' : '') + '" data-act="open-oil" data-id="' + o.id + '"><td class="c" data-act="noop"><input type="checkbox" data-act-change="oil-tick" data-id="' + o.id + '"' + (sel[o.id] ? ' checked' : '') + ' aria-label="Tick #' + o.itemNo + '"></td><td class="num"><b>#' + o.itemNo + '</b>' + (o.raisedBy === 'COUNTERPARTY' ? '<div class="small faint" title="Raised by the counterparty">cp</div>' : '') + '</td>' + (showProject ? '<td>' + typeTag(p.type) + ' ' + esc(pLabel(p)) + '</td>' : '') +
         '<td><span class="badge ' + (o.findingType === 'DOCUMENT' ? 'b-blue' : 'b-mag') + '">' + o.findingType + '</span></td><td class="small">' + esc(o.category) + '</td>' +
         '<td class="small">' + esc(o.reference) + (o.partNo ? '<div class="faint">' + esc(o.partNo) + (o.serialNo ? ' / ' + esc(o.serialNo) : '') + '</div>' : '') + (o.zone ? '<div class="faint">Zone ' + esc(o.zone) + '</div>' : '') + '</td>' +
         '<td class="small">' + (o.docCode ? '<a href="#" data-act="oil-goto-doc" data-id="' + o.id + '" title="Open this branch on the Documents screen">' + esc(docCodeLabel(o.docCode)) + '</a>' : '<span class="faint">—</span>') + '</td>' +
         '<td class="small" style="max-width:280px">' + esc(o.finding) + (np ? ' <span class="badge" title="' + np + ' photo(s)">📷 ' + np + '</span>' : '') + '</td><td class="small faint" style="max-width:220px">' + esc(o.response) + '</td>' +
-        '<td>' + oilStatus(o.status) + (o.counterpartyStatus && o.counterpartyStatus !== 'OPEN' ? '<div class="small faint">cp: ' + o.counterpartyStatus.toLowerCase() + '</div>' : '') + '</td><td>' + bicTag(o) + '</td><td>' + catTag(o.closureCat) + '</td><td class="small">' + esc(uname(o.ownerId)) + '</td>' +
+        '<td>' + oilStatus(o.status) + (o.counterpartyStatus && o.counterpartyStatus !== 'OPEN' ? '<div class="small faint">cp: ' + o.counterpartyStatus.toLowerCase() + '</div>' : '') + '</td><td>' + bicTag(o) + '</td><td class="small">' + esc(uname(o.ownerId)) + '</td>' +
         '<td class="num small">' + fmtDate(o.raisedDate) + '<div class="faint">' + age + ' d ' + (o.closedDate ? 'to close' : 'open') + '</div></td><td class="num small">' + fmtDate(o.targetDate) + '</td></tr>'; }).join('') : '<tr><td colspan="15" class="empty">No finding matches. Clear a filter or raise a new finding.</td></tr>') +
     '</tbody></table></div>';
-}
-function viewOil() {
-  const f = UI.oil, R = S.db.refs, rows = oilFiltered(), cp = isCp(S.me);
-  const allCats = [...R.oilCategories.DOCUMENT, ...R.oilCategories.PHYSICAL];
-  const vis = S.db.oil.filter(o => canSeeProject(S.me, project(o.projectId)));
-  const base = vis.filter(o => (!f.project || o.projectId === f.project) && (!f.ftype || o.findingType === f.ftype));
-  const canRaise = S.db.projects.some(p => canCreateOil(S.me, p)), canImp = S.db.projects.some(p => canImportOil(S.me, p));
-  const ticked = Object.keys(f.sel || {}).filter(k => f.sel[k] && oilItem(k)).length;
-  const docP = f.doc && f.project ? project(f.project) : null;
-  return '<div class="page"><div class="row mb wrap"><h2 class="grow">OIL — Open Item List</h2>' +
-    '<button class="btn" data-act="oil-tpl" title="Excel template with every OIL field, ready to fill in">Download template</button>' +
-    '<button class="btn" data-act="oil-import"' + (canImp ? '' : ' disabled title="Coordinators, people with a task on the project and its shared counterparty import findings"') + '>Import Excel / CSV…</button>' +
-    '<button class="btn" data-act="oil-export">Export…' + (ticked ? ' <span class="badge b-blue">' + ticked + ' ticked</span>' : '') + '</button>' +
-    '<button class="btn primary" data-act="new-oil" ' + (canRaise ? '' : 'disabled title="Only coordinators (or the counterparty of a shared project) raise findings. Switch user to a coordinator."') + '>+ Raise finding</button></div>' +
-    (cp ? '<div class="note">You see the findings of the projects shared with ' + esc(user(S.me).org) + '. Answer in “Response”, set your own status, pass the ball back, or raise a new finding. The text of our findings stays ours.</div>' : '') +
-    '<div class="grid2"><div class="panel"><div class="ph"><h3 class="grow">Findings by category and status</h3><span class="small faint">Click a number to filter</span></div><div class="pb" style="overflow:auto">' + oilSummary(base, f.project) + '</div></div>' +
-    '<div class="panel"><div class="ph"><h3 class="grow">Who must act next</h3></div><div class="pb">' + oilBallPanel(base) + '</div></div></div>' +
-    '<div class="filters mt">' +
-      '<label class="f grow" style="min-width:200px"><span>Search (item no, reference, P/N, S/N, text)</span><input class="in" data-f="oil.q" value="' + esc(f.q) + '"></label>' +
-      fsel('oil.project', 'Project', opts(S.db.projects.filter(p => canSeeProject(S.me, p)).map(p => [p.id, pLabelLong(p)]), f.project, 'Any')) +
-      fsel('oil.ftype', 'Finding Type', opts(['DOCUMENT', 'PHYSICAL'], f.ftype, 'Any')) +
-      fsel('oil.category', 'Category', opts(allCats, f.category, 'Any')) +
-      fsel('oil.status', 'Status', opts([['OPENISH', 'Open + Pending (active)'], ...OIL_STATUS.map(s => [s, s])], f.status, 'Any')) +
-      fsel('oil.ball', 'Ball in court', opts([['INTERNAL', 'Our action'], ['COUNTERPARTY', 'Counterparty'], ['NONE', 'None (closed)']], f.ball, 'Any')) +
-      fsel('oil.cat', 'Closure category', opts(Object.keys(OIL_CLOSURE).map(k => [k, OIL_CLOSURE[k]]), f.cat, 'Any')) +
-      (cp ? '' : fsel('oil.owner', 'Owner', userOpts(f.owner, 'Any'))) +
-      (f.doc ? '<span class="chip on" title="Findings tied to this document branch">Document: ' + esc(f.doc === '*' ? 'any index item' : docP ? nodeName(docP, f.doc) : f.doc) + ' <button class="btn sm ghost" data-act="oil-doc-clear" aria-label="Remove the document filter">✕</button></span>' : '') +
-      '<button class="btn sm ghost" data-act="clear-oil">Clear</button></div>' +
-    '<div class="row mb"><div class="small faint grow">' + rows.length + ' finding(s)' + (ticked ? ' · ' + ticked + ' ticked <a href="#" data-act="oil-untick">untick all</a>' : '') + '</div></div>' + oilTable(rows, true) + '</div>';
 }
 function oilBallPanel(list) {
   const open = list.filter(o => o.status === 'OPEN' || o.status === 'PENDING');
   const us = open.filter(o => o.ballInCourt === 'INTERNAL'), cp = open.filter(o => o.ballInCourt === 'COUNTERPARTY');
   const aged = open.filter(o => diffDays(S.today, o.raisedDate) > 30);
-  const aOpen = open.filter(o => o.closureCat === 'A');
   const line = (lbl, n, act, extra) => '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line-2);padding:6px 0"><span>' + lbl + '</span><button class="btn sm" data-act="' + act + '" ' + extra + '><b class="num">' + n + '</b></button></div>';
   return line(bicTag({ ballInCourt: 'INTERNAL', status: 'OPEN' }) + ' must respond next', us.length, 'oil-quick', 'data-ball="INTERNAL"') +
     line(bicTag({ ballInCourt: 'COUNTERPARTY', status: 'OPEN' }) + ' reply awaited', cp.length, 'oil-quick', 'data-ball="COUNTERPARTY"') +
-    line(catTag('A') + ' open — block Technical Acceptance', aOpen.length, 'oil-quick', 'data-cat="A"') +
     line('Open longer than 30 days', aged.length, 'oil-quick', 'data-status="OPENISH"') +
     '<p class="small faint mt">The plane icon points at the side that has to answer next.</p>';
 }
@@ -2632,7 +2627,8 @@ const SCHEMA = {
   projects: ['One Aircraft Project — the main tracking unit.', [['id', 'string', 'Primary key'], ['type', 'enum', 'DELIVERY · REDELIVERY · SALES · NEW_AIRBUS · NEW_BOEING'], ['msn', 'string', 'Manufacturer Serial Number — unique among active projects'], ['registration', 'string', 'May be empty for new aircraft'], ['aircraftType / fleet / lessor / aoc / usage', 'string', 'From reference lists'], ['plannedDelivery', 'date', 'Top-level delivery target only'], ['techAcceptance', 'date', 'Technical Acceptance / Readiness'], ['location', 'string → locations.code', 'Empty = not matched'], ['status', 'enum', 'NOT STARTED · IN PROGRESS · COMPLETED · CANCELLED (COMPLETED and CANCELLED = closed, read-only history)'], ['physCoordId / docCoordId', 'FK → users', 'Coordinators'], ['aircraftId', 'FK → aircraft', 'The aircraft this project is. One open project per aircraft; closed ones stay as its history'], ['fromStatus', 'enum', 'Fleet status before the project — restored if it is cancelled'], ['cancelReason', 'string', 'Required when CANCELLED'], ['templateId / templateVersion', 'FK + int', 'Snapshot used at creation'], ['counterparty / shared', 'string / bool', 'Counterparty organisation; shared = the counterparty view sees this project'], ['bibleTemplateId / bibleVersion / bibleName / bibleSecs[]', 'FK / int / string / key, title', 'Document index copied at start (sections; engine section repeated per engine)'], ['createdAt / completedAt', 'date', 'completedAt = date the project was closed']]],
   milestones: ['Project stages, each with its own date.', [['id', 'string', 'Primary key'], ['projectId', 'FK → projects', ''], ['key / name', 'string', 'From template'], ['date', 'date', 'Milestone Date'], ['completed / completedDate', 'bool / date', 'Realisation'], ['order', 'int', 'Display order']]],
   tasks: ['Work items; Workload is computed from these.', [['id', 'string', 'Primary key'], ['projectId', 'FK → projects', ''], ['name / desc', 'string', ''], ['type', 'enum', 'DOCUMENT · PHYSICAL'], ['relation', 'enum', 'LINKED (follows milestone) · INDEPENDENT'], ['source', 'enum', 'TEMPLATE · MANUAL'], ['milestoneId / dayOffset', 'FK / int', 'Due Date = Milestone Date + Day Offset'], ['dueDate', 'date', 'Stored, recalculated on milestone change'], ['assigneeId / assignedDate', 'FK / date', 'Assignment Date restarts on reassignment'], ['weight', 'int 0–100', 'Base Weight'], ['status / completedDate / completedBy', 'enum / date / FK', 'OPEN · COMPLETED']]],
-  oil: ['Open Item List — physical and document findings. Not part of Workload.', [['id / itemNo', 'string / int', 'Item No is the human reference'], ['projectId', 'FK → projects', ''], ['findingType', 'enum', 'DOCUMENT · PHYSICAL'], ['category', 'string', 'From OIL category list'], ['reference / partNo / serialNo / zone', 'string', 'Traceability'], ['finding / response', 'text', 'Raised finding and counterparty remark'], ['status', 'enum', 'OPEN · PENDING · CLOSED · EXCEPTION'], ['counterpartyStatus', 'enum', 'OPEN · CLOSED · ACCEPTED'], ['closureCat', 'enum', 'A before TA · B before delivery · C may carry forward'], ['ballInCourt', 'enum', 'INTERNAL · COUNTERPARTY · NONE'], ['raisedBy / raisedByUserId / ownerId', 'enum / FK / FK', ''], ['raisedDate / targetDate / closedDate', 'date', ''], ['exceptionNote', 'text', 'Required for EXCEPTION'], ['taskId / milestoneId', 'FK', 'Optional link; milestone = gate (TA)'], ['docCode', 'string', 'Document index item or section the finding is about (e.g. B001A, F005#2, C)'], ['photos[]', 'name, art, by, at', 'Photo file names (the demo draws a stand-in picture; the real system stores the file)']]],
+  prefs: ['Personal favourites and tags of the OIL screen, per user. Only that user sees them.', [['userId', 'key', 'One entry per person'], ['fav', 'projectId[]', 'Favourite projects'], ['tags', 'projectId → tag[]', 'Free-text tags per project'], ['colors', 'tag → colour', 'One of eight colours, chosen in My tags']]],
+  oil: ['Open Item List — physical and document findings. Not part of Workload.', [['id / itemNo', 'string / int', 'Item No is the human reference'], ['projectId', 'FK → projects', ''], ['findingType', 'enum', 'DOCUMENT · PHYSICAL'], ['category', 'string', 'From OIL category list'], ['reference / partNo / serialNo / zone', 'string', 'Traceability'], ['finding / response', 'text', 'Raised finding and counterparty remark'], ['status', 'enum', 'OPEN · PENDING · CLOSED · EXCEPTION'], ['counterpartyStatus', 'enum', 'OPEN · CLOSED · ACCEPTED'], ['ballInCourt', 'enum', 'INTERNAL · COUNTERPARTY · NONE'], ['raisedBy / raisedByUserId / ownerId', 'enum / FK / FK', ''], ['raisedDate / targetDate / closedDate', 'date', ''], ['exceptionNote', 'text', 'Required for EXCEPTION'], ['taskId / milestoneId', 'FK', 'Optional link; milestone = gate (TA)'], ['docCode', 'string', 'Document index item or section the finding is about (e.g. B001A, F005#2, C)'], ['photos[]', 'name, art, by, at', 'Photo file names (the demo draws a stand-in picture; the real system stores the file)']]],
   aircraft: ['Fleet register — a copy of the operator’s master data, refreshed by the sync. Key: MSN.', [['id', 'string', 'Primary key'], ['msn', 'string', 'Unique key used by sync and import — never duplicated'], ['registration / aircraftType / fleet / aoc / lessor / base', 'string', 'Operator-owned (read-only in FPS)'], ['fleetStatus', 'enum', 'FPS-owned: IN_OPERATION · LEFT_FLEET · NOT_IN_FLEET — applies when no project is open'], ['opStatus', 'enum', 'In service · Maintenance · AOG · Stored · Pre-induction · Phased out'], ['fh / fc / mfgYear', 'number', 'Operator-owned'], ['source', 'enum', 'OPERATOR · FPS (created by a project before the operator record exists)'], ['syncedAt', 'datetime', 'Last refresh from the operator'], ['fpsNote', 'text', 'FPS-owned — the sync never overwrites it']]],
   components: ['Engines, APUs, landing gears. Actual position = installedOn (single source of truth, from the operator M&E system).', [['id', 'string', 'Primary key'], ['type', 'enum', 'ENGINE · APU · NLG · MLG'], ['pn / sn', 'string', 'Part and serial number'], ['fits', 'string[]', 'Aircraft types it may be installed on'], ['owner / isLeased', 'string / bool', 'Owner (operator or a lessor)'], ['installedOn', '{aircraftId, position} | null', 'null = spare in stores'], ['tsn / csn', 'number', 'Time / cycles since new'], ['history[]', 'at, text', 'Movements']]],
   checklists: ['Project checklists. Marks + − ? ! per mark column; an item can link to an OIL finding.', [['id / projectId / name', '', ''], ['templateId / findingType', 'FK / enum', 'Template used (empty = blank or Excel import); DOCUMENT or PHYSICAL'], ['cols[]', 'id, name, cp', 'Mark columns; cp = reserved for the counterparty'], ['cpVisible', 'bool', 'The counterparty sees it (when the project is shared) and fills in only its own column'], ['rows[]', 'type head|item, text, marks{col:mark}, note, cpNote, oilId', 'A flat list; items belong to the heading above them']]],
@@ -2645,14 +2641,15 @@ const SCHEMA = {
   activity: ['Change history per project.', [['id', 'string', ''], ['projectId / userId', 'FK', ''], ['text / at', 'string / datetime', '']]],
   templates: ['Milestone & task templates per project type.', [['id / projectType / version / name', '', ''], ['milestones[]', 'key, name, defOffset', 'Proposal relative to Planned Delivery'], ['tasks[]', 'name, type, milestoneKey, dayOffset, weight', '']]]
 };
+const dbRows = k => k === 'prefs' ? Object.keys(S.db.prefs || {}).map(u => Object.assign({ userId: u }, S.db.prefs[u])) : S.db[k] || [];
 function viewDatabase() {
-  const tbl = UI.db.table, rows = S.db[tbl] || [], sch = SCHEMA[tbl];
+  const tbl = UI.db.table, rows = dbRows(tbl), sch = SCHEMA[tbl];
   const cols = rows.length ? Object.keys(rows[0]).filter(k => typeof rows[0][k] !== 'object' || rows[0][k] === null) : [];
   return '<div class="page"><div class="row mb"><h2 class="grow">Representative database</h2>' +
     '<button class="btn" data-act="db-export">Export JSON</button><label class="btn">Import JSON<input type="file" accept=".json" hidden data-act-change="db-import"></label><button class="btn danger" data-act="db-reset">Reset demo data</button></div>' +
     '<div class="note">All records are fictional and generated relative to today (' + fmtDate(S.today) + '), so overdue / due-today / upcoming examples always exist. Data lives in this browser only (localStorage). Reset regenerates the same sample.</div>' +
     '<div class="grid2" style="grid-template-columns:220px 1fr"><div class="panel"><div class="pb col" style="gap:2px">' +
-      Object.keys(SCHEMA).map(k => '<button class="btn ' + (k === tbl ? 'primary' : 'ghost') + '" style="justify-content:space-between" data-act="db-table" data-t="' + k + '">' + k + ' <span class="num">' + (S.db[k] || []).length + '</span></button>').join('') +
+      Object.keys(SCHEMA).map(k => '<button class="btn ' + (k === tbl ? 'primary' : 'ghost') + '" style="justify-content:space-between" data-act="db-table" data-t="' + k + '">' + k + ' <span class="num">' + dbRows(k).length + '</span></button>').join('') +
     '</div></div><div><div class="panel"><div class="ph"><h3 class="grow">' + tbl + '</h3><span class="small faint">' + esc(sch[0]) + '</span></div><table class="t"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody>' +
       sch[1].map(f => '<tr><td><code>' + esc(f[0]) + '</code></td><td class="small">' + esc(f[1]) + '</td><td class="small">' + esc(f[2]) + '</td></tr>').join('') + '</tbody></table></div>' +
     '<div class="panel mt tablewrap"><table class="t"><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
@@ -2680,7 +2677,7 @@ function taskModal(tid) {
       '<label class="f"><span>Assigned User</span><select class="in" data-act-change="assign" data-id="' + tid + '" ' + (manage ? '' : 'disabled') + '>' + userOpts(t.assigneeId, '— Unassigned —') + '</select></label>' +
       '<dl class="kv" style="grid-template-columns:140px 1fr"><dt>Assignment Date</dt><dd class="num">' + fmtDate(t.assignedDate) + '</dd><dt>Completion Date</dt><dd class="num">' + fmtDate(t.completedDate) + (t.completedBy ? ' by ' + esc(uname(t.completedBy)) : '') + '</dd>' +
       '<dt>Workload today</dt><dd>' + (inWorkload(t) ? '<b class="num">' + fmtNum(eff, 1) + '</b> of ' + t.weight + ' <span class="small faint">(' + curvePhase(t.assignedDate, t.dueDate, S.today) + ')</span>' : '<span class="faint">not counted (' + (t.status !== 'OPEN' ? 'completed' : !t.assigneeId ? 'unassigned' : 'project completed') + ')</span>') + '</dd>' +
-      '<dt>Source</dt><dd>' + t.source + ' · ' + t.relation + '</dd>' + (oils.length ? '<dt>Linked OIL</dt><dd>' + oils.map(o => lnk('#/app/oil/' + o.id, '#' + o.itemNo) + ' ' + oilStatus(o.status)).join(' ') + '</dd>' : '') + '</dl>' +
+      '<dt>Source</dt><dd>' + t.source + ' · ' + t.relation + '</dd>' + (oils.length ? '<dt>Linked OIL</dt><dd>' + oils.map(o => '<a href="#" data-act="open-oil" data-id="' + o.id + '">#' + o.itemNo + '</a>' + ' ' + oilStatus(o.status)).join(' ') + '</dd>' : '') + '</dl>' +
       '<div class="row">' + (t.status === 'OPEN' ? '<button class="btn primary" data-act="task-status" data-id="' + tid + '" data-s="COMPLETED" ' + (tog ? '' : 'disabled') + '>Complete task</button>' : '<button class="btn" data-act="task-status" data-id="' + tid + '" data-s="OPEN" ' + (tog ? '' : 'disabled') + '>Reopen task</button>') + '</div>' +
       (tog ? '' : '<div class="lock">🔒 Only ' + esc(t.assigneeId ? uname(t.assigneeId) : 'the assigned user') + ' or a coordinator of ' + esc(pLabel(p)) + ' can complete or reopen this task.</div>') +
     '</div></div>' +
@@ -2709,7 +2706,7 @@ function oilModal(oid, pid) {
   const ed = cp ? (o ? canCpOil(S.me, o) : canCreateOil(S.me, p)) : o ? canEditOil(S.me, o) : canCreateOil(S.me, p);
   const edTxt = ed && (!cp || own), edOurs = ed && !cp, ft = (o && o.findingType) || UI.oilDraftType || 'DOCUMENT';
   const dis = edTxt ? '' : 'disabled', disO = edOurs ? '' : 'disabled';
-  const v = o || Object.assign({ category: '', reference: '', partNo: '', serialNo: '', zone: '', finding: '', response: '', status: 'OPEN', closureCat: 'B', ballInCourt: cp ? 'INTERNAL' : 'COUNTERPARTY', ownerId: cp ? p.docCoordId : S.me, targetDate: (projMilestones(p.id).find(m => m.key === 'TA') || {}).date || p.plannedDelivery, taskId: '', exceptionNote: '', docCode: '', counterpartyStatus: 'OPEN' }, UI.oilPrefill || {});
+  const v = o || Object.assign({ category: '', reference: '', partNo: '', serialNo: '', zone: '', finding: '', response: '', status: 'OPEN', ballInCourt: cp ? 'INTERNAL' : 'COUNTERPARTY', ownerId: cp ? p.docCoordId : S.me, targetDate: (projMilestones(p.id).find(m => m.key === 'TA') || {}).date || p.plannedDelivery, taskId: '', exceptionNote: '', docCode: '', counterpartyStatus: 'OPEN' }, UI.oilPrefill || {});
   const cs = o ? S.db.comments.filter(c => c.entity === 'oil' && c.entityId === o.id).sort((a, b) => a.at.localeCompare(b.at)) : [];
   const who = c => c.userId ? esc(uname(c.userId)) + (isCp(c.userId) ? ' <span class="badge b-violet">' + esc(user(c.userId).org) + '</span>' : '') : 'Counterparty';
   const photoEd = o ? (canEditOil(S.me, o) || canCpOil(S.me, o) || (isActiveProject(p) && hasTaskOn(S.me, p))) : ed;
@@ -2728,8 +2725,7 @@ function oilModal(oid, pid) {
     '</div><div class="col">' +
       '<div class="row"><label class="f grow"><span>Finding Status (ours)</span><select class="in" id="om-status" ' + disO + '>' + opts(OIL_STATUS, v.status) + '</select></label>' +
       '<label class="f grow"><span>Counterparty status</span><select class="in" id="om-cps" ' + (cp && ed ? '' : 'disabled title="Set by the counterparty"') + '>' + opts(['OPEN', 'CLOSED', 'ACCEPTED'], v.counterpartyStatus || 'OPEN') + '</select></label></div>' +
-      '<div class="row"><label class="f grow"><span>Ball in court</span><select class="in" id="om-ball" ' + disO + '>' + opts([['INTERNAL', 'Our action'], ['COUNTERPARTY', 'Counterparty'], ['NONE', 'None']], v.ballInCourt) + '</select></label>' +
-      '<label class="f grow"><span>Closure category</span><select class="in" id="om-cat" ' + disO + '>' + opts(Object.keys(OIL_CLOSURE).map(k => [k, OIL_CLOSURE[k]]), v.closureCat) + '</select></label></div>' +
+      '<div class="row"><label class="f grow"><span>Ball in court</span><select class="in" id="om-ball" ' + disO + '>' + opts([['INTERNAL', 'Our action'], ['COUNTERPARTY', 'Counterparty'], ['NONE', 'None']], v.ballInCourt) + '</select></label></div>' +
       (cp ? '' : '<div class="row"><label class="f grow"><span>Owner (our side)</span><select class="in" id="om-owner" ' + disO + '>' + userOpts(v.ownerId) + '</select></label><label class="f"><span>Target close date</span><input type="date" class="in" id="om-target" value="' + v.targetDate + '" ' + disO + '></label></div>' +
         '<label class="f"><span>Related task (optional)</span><select class="in" id="om-task" ' + disO + '>' + opts(projTasks(p.id).map(t => [t.id, t.name]), v.taskId, '— none —') + '</select></label>' +
         '<label class="f"><span>Exception note (required when status is EXCEPTION)</span><textarea class="in" id="om-exc" ' + disO + ' style="min-height:50px">' + esc(v.exceptionNote) + '</textarea></label>') +
@@ -3011,15 +3007,14 @@ const ACT = {
   sortdir: el => { UI[el.dataset.area].dir *= -1; render(); },
   'clear-pf': () => { Object.assign(UI.pf, { q: '', type: '', status: 'ACTIVE', lessor: '', fleet: '', location: '', coord: '' }); render(); },
   'clear-tx': () => { Object.assign(UI.tx, { q: '', project: '', type: '', milestone: '', assignee: '', status: 'OPEN', bucket: '', from: '', to: '' }); render(); },
-  'clear-oil': () => { Object.assign(UI.oil, { q: '', project: '', ftype: '', category: '', status: '', ball: '', cat: '', owner: '', doc: '' }); render(); },
+  'clear-oil': () => { Object.assign(UI.oil, { q: '', ftype: '', category: '', status: '', ball: '', owner: '', doc: '' }); render(); },
   noop: () => {},
   'drill-pf': el => { ACT['clear-pf'](); UI.pf.status = el.dataset.status; location.hash = '#/app/portfolio'; render(); },
   'drill-tx': el => { ACT['clear-tx'](); UI.tx.bucket = el.dataset.bucket || ''; UI.tx.assignee = el.dataset.assignee || ''; location.hash = '#/app/tasks'; render(); },
-  'drill-oil': el => { ACT['clear-oil'](); UI.oil.status = el.dataset.status || ''; location.hash = '#/app/oil'; render(); },
-  'oil-quick': el => { const p = UI.oil.project, t = UI.oil.ftype; ACT['clear-oil'](); Object.assign(UI.oil, { project: p, ftype: t, status: 'OPENISH', ball: el.dataset.ball || '', cat: el.dataset.cat || '' }); location.hash = '#/app/oil'; render(); },
-  'oil-cell': el => { ACT['clear-oil'](); Object.assign(UI.oil, { project: el.dataset.pid || '', category: el.dataset.cat || '', status: el.dataset.st || '' }); location.hash = '#/app/oil'; render(); },
-  'open-task': el => { location.hash = '#/app/task/' + el.dataset.id; },
-  'open-oil': el => { location.hash = '#/app/oil/' + el.dataset.id; },
+  'oil-quick': el => { const t = UI.oil.ftype; ACT['clear-oil'](); Object.assign(UI.oil, { ftype: t, status: 'OPENISH', ball: el.dataset.ball || '' }); render(); },
+  'oil-cell': el => { ACT['clear-oil'](); Object.assign(UI.oil, { category: el.dataset.cat || '', status: el.dataset.st || '' }); render(); },
+  'open-task': el => { UI.modal = { kind: 'task', id: el.dataset.id }; renderModal(); },
+  'open-oil': el => { UI.modal = { kind: 'oil', id: el.dataset.id }; renderModal(); },
   'task-status': el => done(A.setTaskStatus(el.dataset.id, el.dataset.s), el.dataset.s === 'COMPLETED' ? 'Task completed — removed from active Workload.' : 'Task reopened — back in My Tasks and Workload.'),
   'task-save': el => done(A.updateTask(el.dataset.id, { name: val('tm-name'), desc: val('tm-desc'), type: val('tm-type'), weight: val('tm-weight'), dayOffset: val('tm-off'), dueDate: val('tm-due') }), 'Task saved.'),
   comment: el => { const ok = done(A.addComment(el.dataset.entity, el.dataset.id, val('tm-comment') || ''), 'Comment posted.'); },
@@ -3047,7 +3042,7 @@ const ACT = {
   download: el => { const f = byId(S.db.files, el.dataset.id); const b = new Blob(['FPS demo placeholder for "' + f.name + '"\nUploaded by ' + uname(f.uploadedBy) + ' at ' + f.at + '\n'], { type: 'text/plain' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   'new-oil': el => { UI.oilDraftType = 'DOCUMENT'; UI.oilStage = []; UI.modal = { kind: 'oil', id: '', pid: el.dataset.id || '' }; renderModal(); },
   'oil-save': el => {
-    const f = { findingType: val('om-ftype'), category: val('om-category'), reference: val('om-reference'), partNo: val('om-partNo') || '', serialNo: val('om-serialNo') || '', zone: val('om-zone') || '', finding: val('om-finding'), response: val('om-response') || '', status: val('om-status'), ballInCourt: val('om-ball'), closureCat: val('om-cat'), ownerId: val('om-owner'), targetDate: val('om-target'), taskId: val('om-task') || '', exceptionNote: val('om-exc') || '' };
+    const f = { findingType: val('om-ftype'), category: val('om-category'), reference: val('om-reference'), partNo: val('om-partNo') || '', serialNo: val('om-serialNo') || '', zone: val('om-zone') || '', finding: val('om-finding'), response: val('om-response') || '', status: val('om-status'), ballInCourt: val('om-ball'), ownerId: val('om-owner'), targetDate: val('om-target'), taskId: val('om-task') || '', exceptionNote: val('om-exc') || '' };
     if (el.dataset.id) f.findingType = undefined;
     f.docCode = val('om-doc'); if (isCp(S.me)) f.counterpartyStatus = val('om-cps');
     S.lastOil = '';
@@ -3059,9 +3054,9 @@ const ACT = {
   },
   'oil-ball': el => done(A.toggleBall(el.dataset.id), 'Ball passed.'),
   'oil-csv': () => {
-    const rows = oilFiltered(); const head = ['Item No', 'Project', 'MSN', 'Finding Type', 'Category', 'Reference', 'Part No', 'Serial No', 'Finding', 'Response', 'Status', 'Ball in court', 'Closure category', 'Owner', 'Raised', 'Target', 'Closed'];
+    const rows = oilFiltered(); const head = ['Item No', 'Project', 'MSN', 'Finding Type', 'Category', 'Reference', 'Part No', 'Serial No', 'Finding', 'Response', 'Status', 'Ball in court', 'Owner', 'Raised', 'Target', 'Closed'];
     const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
-    const csv = [head.map(q).join(',')].concat(rows.map(o => { const p = project(o.projectId); return [o.itemNo, pLabel(p), p.msn, o.findingType, o.category, o.reference, o.partNo, o.serialNo, o.finding, o.response, o.status, o.ballInCourt, o.closureCat, uname(o.ownerId), o.raisedDate, o.targetDate, o.closedDate].map(q).join(','); })).join('\r\n');
+    const csv = [head.map(q).join(',')].concat(rows.map(o => { const p = project(o.projectId); return [o.itemNo, pLabel(p), p.msn, o.findingType, o.category, o.reference, o.partNo, o.serialNo, o.finding, o.response, o.status, o.ballInCourt, uname(o.ownerId), o.raisedDate, o.targetDate, o.closedDate].map(q).join(','); })).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'FPS_OIL_' + S.today + '.csv'; a.click();
   },
   'wl-scale': el => { UI.wl.scale = el.dataset.s; render(); },
@@ -3128,7 +3123,7 @@ const CHG = {
   'ms-date': el => { const m = milestone(el.dataset.id), n = S.db.tasks.filter(t => t.milestoneId === m.id && t.relation === 'LINKED').length; done(A.setMilestoneDate(el.dataset.id, el.value), 'Milestone moved; ' + n + ' linked task due date(s) recalculated.'); },
   'ms-done': el => {
     let e = A.setMilestoneDone(el.dataset.id, el.checked, false);
-    if (e.indexOf('CONFIRM:') === 0) { const n = e.split(':')[1]; if (confirm(n + ' Category A OIL finding(s) are still open on this project. Category A should close before Technical Acceptance.\n\nMark Technical Acceptance as completed anyway? The override is written to History.')) e = A.setMilestoneDone(el.dataset.id, true, true); else { render(); return; } }
+    if (e.indexOf('CONFIRM:') === 0) { const n = e.split(':')[1]; if (confirm(n + ' OIL finding(s) are still open on this project.\n\nMark Technical Acceptance as reached anyway? The override is written to History.')) e = A.setMilestoneDone(el.dataset.id, true, true); else { render(); return; } }
     done(e, el.checked ? 'Milestone marked as reached.' : 'Milestone reopened.');
   },
   assign: el => done(A.assignTask(el.dataset.id, el.value), el.value ? 'Assigned to ' + uname(el.value) + ' — Assignment Date is today.' : 'Task unassigned.'),
@@ -3223,7 +3218,7 @@ function extendSeed(db, rnd) {
   const today = db.meta.generatedAt, pick = a => a[Math.floor(rnd() * a.length)];
   const sid = (k, pre) => { db.seq[k] = (db.seq[k] || 0) + 1; return pre + db.seq[k]; };
   const syncedAt = addDays(today, -1) + 'T06:15';
-  db.meta.schema = 5;
+  db.meta.schema = 6;
   Object.assign(db, { aircraft: [], components: [], salesPlan: {}, checklists: [], docs: [], clTemplates: clTemplatesSeed() });
   db.sync = { source: 'Operator fleet & M&E database (simulated)', schedule: 'Automatic every 15 minutes, plus “Check now”', lastSyncAt: syncedAt, runs: [] };
   const mkAc = o => { const a = Object.assign({ id: sid('aircraft', 'ac'), source: 'OPERATOR', syncedAt, fpsNote: '' }, o); db.aircraft.push(a); return a; };
@@ -3923,7 +3918,7 @@ function palSearch(q) {
   q = q.trim().toLowerCase(); const out = [];
   if (!q) return [{ t: 'Type a registration, MSN, component S/N, OIL number (#1012) or a screen name', sub: 'Example: XX-FPA · 8011 · P602 · #1015 · matrix', go: null }];
   const num = q.replace(/^#/, ''), cp = isCp(S.me);
-  S.db.oil.filter(o => String(o.itemNo) === num && canSeeProject(S.me, project(o.projectId))).forEach(o => out.push({ k: 'OIL', t: 'OIL #' + o.itemNo + ' · ' + o.category, sub: pLabel(project(o.projectId)) + ' · ' + o.status + ' · ' + o.reference, go: () => { location.hash = '#/app/oil/' + o.id; } }));
+  S.db.oil.filter(o => String(o.itemNo) === num && canSeeProject(S.me, project(o.projectId))).forEach(o => out.push({ k: 'OIL', t: 'OIL #' + o.itemNo + ' · ' + o.category, sub: pLabel(project(o.projectId)) + ' · ' + o.status + ' · ' + o.reference, go: () => { UI.modal = { kind: 'oil', id: o.id }; renderModal(); } }));
   S.db.aircraft.filter(a => (a.registration || '').toLowerCase().indexOf(q) > -1 || a.msn.indexOf(num) === 0).slice(0, 8).forEach(a => {
     const p = acActiveProject(a.id);
     if (cp) { if (p && cpSees(S.me, p)) out.push({ k: 'Project', t: pLabelLong(p), sub: PROJECT_TYPES[p.type].label + ' · planned ' + fmtDate(p.plannedDelivery), go: () => { location.hash = '#/app/project/' + p.id; } }); return; }
@@ -4603,8 +4598,8 @@ function raiseAt(pid, node, extra) {
   UI.modal = { kind: 'oil', id: '', pid }; renderModal();
 }
 function showFindings(pid, node) {
-  ACT['clear-oil'](); UI.oil.project = pid; UI.oil.doc = node || '*';
-  location.hash = '#/app/oil';
+  Object.assign(UI.oil, { q: '', ftype: '', category: '', status: '', ball: '', owner: '', sel: {}, project: pid, doc: node || '*' });
+  location.hash = '#/app/project/' + pid + '/oil';
 }
 function copyText(s) {
   const ok = () => toast('Copied: ' + s);
@@ -4669,14 +4664,14 @@ function photoBlob(ph) {
   });
 }
 const OIL_COLS = [['Item No', 'itemNo'], ['Finding Type', 'findingType'], ['Category', 'category'], ['Reference', 'reference'], ['Part No', 'partNo'], ['Serial No', 'serialNo'], ['Zone', 'zone'],
-  ['Finding', 'finding'], ['Response', 'response'], ['Status', 'status'], ['Counterparty Status', 'counterpartyStatus'], ['Closure Category', 'closureCat'], ['Ball in Court', 'ballInCourt'],
+  ['Finding', 'finding'], ['Response', 'response'], ['Status', 'status'], ['Counterparty Status', 'counterpartyStatus'], ['Ball in Court', 'ballInCourt'],
   ['Target Date', 'targetDate'], ['Raised By', 'raisedBy'], ['Owner', 'ownerId'], ['Exception Note', 'exceptionNote']];
 const OIL_EXPORT_EXTRA = ['Aircraft', 'Document', 'Photos'];
 const OIL_COL_LABEL = {}; OIL_COLS.forEach(c => { OIL_COL_LABEL[c[1]] = c[0]; });
 const normH = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const OIL_ALIAS = { itemno: 'itemNo', item: 'itemNo', no: 'itemNo', findingtype: 'findingType', type: 'findingType', category: 'category', reference: 'reference', ref: 'reference', partno: 'partNo', pn: 'partNo', serialno: 'serialNo', sn: 'serialNo', zone: 'zone',
   finding: 'finding', response: 'response', responseremark: 'response', remark: 'response', status: 'status', findingstatus: 'status', counterpartystatus: 'counterpartyStatus', cpstatus: 'counterpartyStatus',
-  closurecategory: 'closureCat', closure: 'closureCat', ballincourt: 'ballInCourt', ball: 'ballInCourt', targetdate: 'targetDate', target: 'targetDate', targetclosedate: 'targetDate', raisedby: 'raisedBy', owner: 'ownerId', ownerourside: 'ownerId', exceptionnote: 'exceptionNote' };
+  ballincourt: 'ballInCourt', ball: 'ballInCourt', targetdate: 'targetDate', target: 'targetDate', targetclosedate: 'targetDate', raisedby: 'raisedBy', owner: 'ownerId', ownerourside: 'ownerId', exceptionnote: 'exceptionNote' };
 const OIL_IGNORED = ['aircraft', 'document', 'photos', 'project', 'msn'];
 function cellDate(v) {
   if (v == null || v === '') return '';
@@ -4694,7 +4689,6 @@ function parseOilCell(k, v, ft) {
     case 'category': { if (!s) return ''; const all = S.db.refs.oilCategories[ft || 'DOCUMENT'], hit = all.find(c => c.toLowerCase() === s.toLowerCase()); return hit || { err: 'Category “' + s + '” is not in the ' + (ft || 'DOCUMENT') + ' list' }; }
     case 'status': return !s ? '' : OIL_STATUS.indexOf(up) > -1 ? up : { err: 'Status must be ' + OIL_STATUS.join(' / ') };
     case 'counterpartyStatus': return !s ? '' : ['OPEN', 'CLOSED', 'ACCEPTED'].indexOf(up) > -1 ? up : { err: 'Counterparty Status must be OPEN / CLOSED / ACCEPTED' };
-    case 'closureCat': return !s ? '' : /^[ABC]\b/.test(up) ? up.charAt(0) : { err: 'Closure Category must be A, B or C' };
     case 'ballInCourt': return !s ? '' : /^(INTERNAL|OUR|US)/.test(up) ? 'INTERNAL' : /^(COUNTERPARTY|CP|LESSOR|BUYER)/.test(up) ? 'COUNTERPARTY' : /^(NONE|-)/.test(up) ? 'NONE' : { err: 'Ball in Court must be INTERNAL, COUNTERPARTY or NONE' };
     case 'targetDate': { const d = cellDate(v); return d === null ? { err: 'Target Date “' + s + '” is not a date (use YYYY-MM-DD)' } : d; }
     case 'raisedBy': return !s ? '' : /^(INT|OUR|US)/.test(up) ? 'INTERNAL' : /^(COUNTER|CP)/.test(up) ? 'COUNTERPARTY' : { err: 'Raised By must be INTERNAL or COUNTERPARTY' };
@@ -4737,7 +4731,7 @@ function oilImportPlan(pid, rows, r0) {
       return;
     }
     const allowed = cp ? (o.raisedByUserId === S.me ? ['category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'counterpartyStatus', 'ballInCourt'] : ['response', 'counterpartyStatus', 'ballInCourt'])
-      : canEditOil(S.me, o) ? ['category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'status', 'closureCat', 'ballInCourt', 'targetDate', 'ownerId', 'exceptionNote'] : null;
+      : canEditOil(S.me, o) ? ['category', 'reference', 'partNo', 'serialNo', 'zone', 'finding', 'response', 'status', 'ballInCourt', 'targetDate', 'ownerId', 'exceptionNote'] : null;
     if (!allowed) { out.push(Object.assign(row, { action: 'SKIP', itemNo: o.itemNo, o, msg: 'Only the owner (' + uname(o.ownerId) + '), the Document Coordinator or a manager changes #' + o.itemNo })); return; }
     Object.keys(row.f).forEach(key => {
       const nv = row.f[key]; if (nv === '' || nv == null || key === 'findingType' || key === 'raisedBy') return;
@@ -4755,7 +4749,7 @@ function oilImportPlan(pid, rows, r0) {
 function newOilFromRow(p, v) {
   const cp = isCp(S.me), ta = projMilestones(p.id).find(m => m.key === 'TA');
   const o = { id: nid('oil'), itemNo: ++S.db.seq.oilItemNo, projectId: p.id, findingType: v.findingType, category: v.category, reference: v.reference, partNo: v.partNo || '', serialNo: v.serialNo || '', zone: v.zone || '',
-    finding: v.finding, response: v.response || '', status: cp ? 'OPEN' : v.status || 'OPEN', counterpartyStatus: v.counterpartyStatus || 'OPEN', closureCat: cp ? 'B' : v.closureCat || 'B',
+    finding: v.finding, response: v.response || '', status: cp ? 'OPEN' : v.status || 'OPEN', counterpartyStatus: v.counterpartyStatus || 'OPEN',
     ballInCourt: cp ? 'INTERNAL' : v.ballInCourt || 'COUNTERPARTY', raisedBy: cp ? 'COUNTERPARTY' : v.raisedBy || 'INTERNAL', raisedByUserId: cp || v.raisedBy !== 'COUNTERPARTY' ? S.me : '',
     ownerId: cp ? (p.docCoordId || p.physCoordId) : v.ownerId || S.me, raisedDate: S.today, targetDate: cp ? (ta ? ta.date : p.plannedDelivery) : v.targetDate || (ta ? ta.date : p.plannedDelivery),
     closedDate: '', exceptionNote: v.exceptionNote || '', taskId: '', milestoneId: ta ? ta.id : '', docCode: '', photos: [] };
@@ -4840,8 +4834,8 @@ function oilTemplateBook() {
   const ws = XLSX.utils.aoa_to_sheet([head, isCp(S.me) ? ex.map((v, i) => [9, 11, 12, 14, 15].indexOf(i) > -1 ? '' : v) : ex]);
   ws['!cols'] = head.map(h => ({ wch: h === 'Finding' || h === 'Response' ? 50 : Math.max(12, h.length + 2) }));
   XLSX.utils.book_append_sheet(wb, ws, 'OIL');
-  const lists = [['Finding Type', 'DOCUMENT categories', 'PHYSICAL categories', 'Status', 'Counterparty Status', 'Closure Category', 'Ball in Court', 'Raised By', 'Owner']];
-  const cols = [['DOCUMENT', 'PHYSICAL'], R.oilCategories.DOCUMENT, R.oilCategories.PHYSICAL, OIL_STATUS, ['OPEN', 'CLOSED', 'ACCEPTED'], Object.keys(OIL_CLOSURE).map(k => OIL_CLOSURE[k]), ['INTERNAL', 'COUNTERPARTY', 'NONE'], ['INTERNAL', 'COUNTERPARTY'], workUsers().map(u => u.name)];
+  const lists = [['Finding Type', 'DOCUMENT categories', 'PHYSICAL categories', 'Status', 'Counterparty Status', 'Ball in Court', 'Raised By', 'Owner']];
+  const cols = [['DOCUMENT', 'PHYSICAL'], R.oilCategories.DOCUMENT, R.oilCategories.PHYSICAL, OIL_STATUS, ['OPEN', 'CLOSED', 'ACCEPTED'], ['INTERNAL', 'COUNTERPARTY', 'NONE'], ['INTERNAL', 'COUNTERPARTY'], workUsers().map(u => u.name)];
   const n = Math.max(...cols.map(c => c.length)); for (let i = 0; i < n; i++) lists.push(cols.map(c => c[i] || ''));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lists), 'Lists');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['How to fill in'], ['One row = one finding. Leave Item No empty for a new finding; fill it to update that finding.'], ['Empty cells leave a field unchanged on update.'], ['Photos: name each file "<row>-<anything>.jpg" (row = the Excel row number) and add them in the import dialog.'], ['Dates as YYYY-MM-DD. Allowed values are on the Lists sheet.'], ['Columns Aircraft, Document and Photos (written on export) are ignored on import.']]), 'Read me');
@@ -4900,7 +4894,7 @@ function exportPdf(list, scope, pid) {
   const css = 'body{font:11px/1.4 "Segoe UI",Arial,sans-serif;color:#1B2A33;margin:18mm 14mm}h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #1B2A33}.m{color:#6E7C84}.f{border:1px solid #CBD3D6;padding:8px 10px;margin:0 0 8px;page-break-inside:avoid}.h{display:flex;gap:10px;font-weight:600}.h span{font-weight:400}dl{display:grid;grid-template-columns:120px 1fr;gap:2px 8px;margin:6px 0}dt{color:#6E7C84}dd{margin:0}.ph{display:flex;gap:8px;flex-wrap:wrap}.ph figure{margin:0;border:1px solid #E2E7E9;padding:4px;width:130px}.ph pre{font:9px/1.15 Consolas,monospace;margin:0}.ph figcaption{font-size:9px;color:#6E7C84;word-break:break-all}.b{border:1px solid #999;border-radius:8px;padding:0 6px;font-size:10px}';
   const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body><h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · ' + list.length + ' finding(s) · printed by ' + esc(uname(S.me)) + '</div>' +
     Object.keys(byP).map(k => { const p = project(k), os = byP[k];
-      return '<h2>' + esc(pLabelLong(p)) + ' · ' + esc(PROJECT_TYPES[p.type].label) + ' <span class="m">' + os.filter(isOpenOil).length + ' open of ' + os.length + '</span></h2>' + os.map(o => '<div class="f"><div class="h">#' + o.itemNo + ' <span class="b">' + o.status + '</span><span class="b">Cat ' + o.closureCat + '</span><span>' + esc(o.findingType + ' · ' + o.category) + '</span><span class="m">' + (o.ballInCourt === 'COUNTERPARTY' ? 'ball: counterparty' : o.ballInCourt === 'INTERNAL' ? 'ball: our side' : '') + '</span></div>' +
+      return '<h2>' + esc(pLabelLong(p)) + ' · ' + esc(PROJECT_TYPES[p.type].label) + ' <span class="m">' + os.filter(isOpenOil).length + ' open of ' + os.length + '</span></h2>' + os.map(o => '<div class="f"><div class="h">#' + o.itemNo + ' <span class="b">' + o.status + '</span><span>' + esc(o.findingType + ' · ' + o.category) + '</span><span class="m">' + (o.ballInCourt === 'COUNTERPARTY' ? 'ball: counterparty' : o.ballInCourt === 'INTERNAL' ? 'ball: our side' : '') + '</span></div>' +
         '<dl><dt>Reference</dt><dd>' + esc(o.reference) + (o.partNo ? ' · P/N ' + esc(o.partNo) : '') + (o.serialNo ? ' · S/N ' + esc(o.serialNo) : '') + (o.zone ? ' · Zone ' + esc(o.zone) : '') + '</dd>' + (o.docCode ? '<dt>Document</dt><dd>' + esc(nodeName(p, o.docCode)) + '</dd>' : '') + '<dt>Finding</dt><dd>' + esc(o.finding) + '</dd><dt>Response</dt><dd>' + (esc(o.response) || '—') + '</dd>' +
         '<dt>Counterparty status</dt><dd>' + esc(o.counterpartyStatus || 'OPEN') + '</dd><dt>Owner · target</dt><dd>' + esc(uname(o.ownerId)) + ' · ' + fmtDate(o.targetDate) + '</dd>' + (o.exceptionNote ? '<dt>Exception</dt><dd>' + esc(o.exceptionNote) + '</dd>' : '') + '</dl>' +
         ((o.photos || []).length ? '<div class="ph">' + o.photos.map(x => '<figure><pre>' + esc(photoArtText(x.art != null ? x.art : photoArt(x.name))) + '</pre><figcaption>' + esc(x.name) + '</figcaption></figure>').join('') + '</div>' : '') + '</div>').join(''); }).join('') + '</body></html>';
@@ -4941,7 +4935,7 @@ Object.assign(ACT, {
     if (w.plan.rows.some(r => r.action === 'UPDATE' && isOpenOil(r.o))) { w.step = 'confirm'; renderModal(); return; }
     ACT['imp-apply'](); },
   'imp-apply': () => { const w = UI.imp; syncPlanPhotos(); w.result = oilImportApply(w.plan, w.skip); w.step = 'done'; render(); },
-  'imp-show': () => { const pid = UI.imp.pid; UI.modal = null; ACT['clear-oil'](); UI.oil.project = pid; location.hash = '#/app/oil'; render(); },
+  'imp-show': () => { const pid = UI.imp.pid; UI.modal = null; Object.assign(UI.oil, { q: '', ftype: '', category: '', status: '', ball: '', owner: '', doc: '', sel: {}, project: pid }); location.hash = '#/app/project/' + pid + '/oil'; render(); },
   'oil-untick': () => { UI.oil.sel = {}; render(); },
   'oil-photo-del': el => { const o = el.dataset.id ? oilItem(el.dataset.id) : null, i = +el.dataset.i;
     if (!o) { UI.oilStage.splice(i, 1); refreshPhotos(el, null); return; }
@@ -5181,6 +5175,126 @@ Object.assign(CHG, {
       }
     });
   }
+});
+'use strict';
+const TAG_COLORS = [['blue', '#DCEAF5', '#1F4E73'], ['green', '#DDF0E3', '#1E5E37'], ['amber', '#FBEFCF', '#6B5200'], ['red', '#FBE1DE', '#8E2A22'],
+  ['violet', '#ECE3F6', '#4F2F7A'], ['teal', '#D8F0EE', '#145A55'], ['pink', '#F9E0EC', '#7D1F4D'], ['grey', '#E6EAEC', '#3B4950']];
+function myPrefs() {
+  if (!S.db.prefs) S.db.prefs = {};
+  const p = S.db.prefs[S.me] || (S.db.prefs[S.me] = { fav: [], tags: {}, colors: {} });
+  p.fav = p.fav || []; p.tags = p.tags || {}; p.colors = p.colors || {}; return p;
+}
+const isFav = pid => myPrefs().fav.indexOf(pid) > -1;
+const tagsOf = pid => myPrefs().tags[pid] || [];
+function myTags() { const t = myPrefs().tags, all = new Set(); Object.keys(t).forEach(pid => t[pid].forEach(n => all.add(n))); return [...all].sort((a, b) => a.localeCompare(b)); }
+function tagColor(name) {
+  const c = myPrefs().colors[name];
+  if (c) return TAG_COLORS.find(x => x[0] === c) || TAG_COLORS[0];
+  let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length];
+}
+const tagChip = (name, pid) => { const c = tagColor(name); return '<span class="tagc" style="background:' + c[1] + ';color:' + c[2] + '">' + esc(name) + (pid ? '<button data-act="oilp-tag-del" data-pid="' + pid + '" data-t="' + esc(name) + '" title="Remove this tag" aria-label="Remove tag ' + esc(name) + '">✕</button>' : '') + '</span>'; };
+function oilProjStats(p) {
+  const list = projOil(p.id), open = list.filter(o => o.status === 'OPEN' || o.status === 'PENDING'), mine = isCp(S.me) ? 'COUNTERPARTY' : 'INTERNAL';
+  return { all: list.length, open: open.length, doc: open.filter(o => o.findingType === 'DOCUMENT').length, phys: open.filter(o => o.findingType === 'PHYSICAL').length,
+    ours: open.filter(o => o.ballInCourt === mine).length, theirs: open.filter(o => o.ballInCourt !== mine && o.ballInCourt !== 'NONE').length,
+    oldest: list.reduce((m, o) => !m || o.raisedDate < m ? o.raisedDate : m, '') };
+}
+UI.oilp = { q: '', type: '', tags: [], favOnly: false, scope: 'ACTIVE', ours: false, openOnly: false, sort: 'oldest' };
+const OILP_SORTS = [['oldest', 'First finding raised (oldest first)'], ['open', 'Open findings (most first)'], ['ours', 'Waiting on us (most first)'], ['pd', 'Planned Delivery (soonest first)'], ['name', 'Name (A–Z)']];
+function oilProjects() {
+  const f = UI.oilp, q = f.q.trim().toLowerCase();
+  const rows = S.db.projects.filter(p => canSeeProject(S.me, p) && (f.scope === 'CLOSED' ? !isActiveProject(p) : isActiveProject(p)))
+    .map(p => ({ p, s: oilProjStats(p) }))
+    .filter(x => (!f.type || x.p.type === f.type) && (!f.favOnly || isFav(x.p.id)) && (!f.ours || x.s.ours > 0) && (!f.openOnly || x.s.open > 0) &&
+      (!f.tags.length || f.tags.every(t => tagsOf(x.p.id).indexOf(t) > -1)) &&
+      (!q || [pLabelLong(x.p), x.p.msn, x.p.lessor, x.p.counterparty || '', x.p.aircraftType].join(' ').toLowerCase().indexOf(q) > -1));
+  const by = { oldest: (a, b) => cmp(a.s.oldest, b.s.oldest), open: (a, b) => b.s.open - a.s.open, ours: (a, b) => b.s.ours - a.s.ours, pd: (a, b) => cmp(a.p.plannedDelivery, b.p.plannedDelivery), name: (a, b) => cmp(pLabel(a.p), pLabel(b.p)) }[f.sort] || (() => 0);
+  return rows.sort((a, b) => by(a, b) || cmp(pLabel(a.p), pLabel(b.p)));
+}
+function oilStrip(x) {
+  const p = x.p, s = x.s, href = '#/app/project/' + p.id + '/oil', d = diffDays(p.plannedDelivery, S.today), cp = isCp(S.me), fav = isFav(p.id);
+  const go = (cls, inner) => '<div class="' + cls + '" data-act="go" data-href="' + href + '">' + inner + '</div>';
+  return '<div class="ostrip">' +
+    '<button class="star' + (fav ? ' on' : '') + '" data-act="oilp-fav" data-pid="' + p.id + '" title="' + (fav ? 'Remove from your favourites' : 'Add to your favourites') + '" aria-pressed="' + fav + '" aria-label="Favourite ' + esc(pLabel(p)) + '">' + (fav ? '★' : '☆') + '</button>' +
+    '<span class="band2 t-' + p.type + '"></span>' +
+    go('who', typeTag(p.type) + ' <b>' + esc(pLabel(p)) + '</b><div class="small faint">' + esc(p.aircraftType + ' · ' + (p.counterparty || p.lessor)) + (isActiveProject(p) ? '' : ' · ' + esc(p.status.toLowerCase())) + '</div>') +
+    go('n', '<b class="num">' + s.open + '</b><div class="small faint">open of ' + s.all + '</div>') +
+    go('n', '<span class="num">' + s.doc + ' / ' + s.phys + '</span><div class="small faint">doc / phys</div>') +
+    go('n', '<span class="num' + (s.ours ? ' tred' : '') + '">' + s.ours + '</span> · <span class="num">' + s.theirs + '</span><div class="small faint">' + (cp ? 'your turn · ours' : 'our turn · theirs') + '</div>') +
+    go('n', '<span class="num">' + fmtDate(p.plannedDelivery) + '</span><div class="small faint">' + (isActiveProject(p) ? (d < 0 ? -d + ' d ago' : 'in ' + d + ' d') : 'Planned Delivery') + '</div>') +
+    go('n', '<span class="num">' + (s.oldest ? fmtDate(s.oldest) : '—') + '</span><div class="small faint">first finding</div>') +
+    '<div class="tags">' + tagsOf(p.id).map(t => tagChip(t, p.id)).join('') + '<input class="in sm tagin" data-pid="' + p.id + '" placeholder="+ tag" list="oilp-taglist" aria-label="Add a tag to ' + esc(pLabel(p)) + ' (Enter)"></div>' +
+    '</div>';
+}
+function viewOil() {
+  const f = UI.oilp, rows = oilProjects(), favs = rows.filter(x => isFav(x.p.id)), tags = myTags(), cp = isCp(S.me);
+  const canRaise = S.db.projects.some(p => canCreateOil(S.me, p)), canImp = S.db.projects.some(p => canImportOil(S.me, p));
+  const head = '<div class="ostrip head"><span></span><span></span><span>Project</span><span>Open</span><span>Doc / Phys</span><span>' + (cp ? 'Your turn · ours' : 'Our turn · theirs') + '</span><span>Planned Delivery</span><span>First finding</span><span>Your tags</span></div>';
+  const list = (title, xs, empty) => '<div class="panel mb"><div class="ph"><h3 class="grow">' + title + '</h3><span class="small faint">' + xs.length + ' project(s)</span></div>' +
+    (xs.length ? '<div class="ostrips">' + head + xs.map(oilStrip).join('') + '</div>' : '<div class="empty">' + empty + '</div>') + '</div>';
+  return '<div class="page wide"><div class="row mb wrap"><h2 class="grow">OIL — Open Item List</h2>' +
+    '<button class="btn" data-act="oil-tpl" title="Excel template with every OIL field, ready to fill in">Download template</button>' +
+    '<button class="btn" data-act="oil-import"' + (canImp ? '' : ' disabled title="People with a task on a project, its coordinators, managers and its shared counterparty import findings"') + '>Import Excel / CSV…</button>' +
+    '<button class="btn" data-act="oilp-mytags">My tags</button>' +
+    '<button class="btn primary" data-act="new-oil"' + (canRaise ? '' : ' disabled title="Managers, coordinators and people with a task on a project raise findings"') + '>+ Raise finding</button></div>' +
+    '<div class="small faint mb">Choose a project to work on its findings. ☆ favourites and tags are yours only — nobody else sees them.</div>' +
+    '<div class="filters">' +
+      '<label class="f grow" style="min-width:200px"><span>Search (registration, MSN, lessor, counterparty)</span><input class="in" data-f="oilp.q" value="' + esc(f.q) + '"></label>' +
+      fsel('oilp.type', 'Project type', opts(TYPE_KEYS.map(k => [k, PROJECT_TYPES[k].label]), f.type, 'Any')) +
+      fsel('oilp.scope', 'Projects', opts([['ACTIVE', 'Open projects'], ['CLOSED', 'Closed (history)']], f.scope)) +
+      fsel('oilp.sort', 'Sort by', opts(OILP_SORTS, f.sort)) +
+      '<label class="switch"><input type="checkbox" data-act-change="oilp-chk" data-k="favOnly"' + (f.favOnly ? ' checked' : '') + '><span>Favourites only</span></label>' +
+      '<label class="switch"><input type="checkbox" data-act-change="oilp-chk" data-k="ours"' + (f.ours ? ' checked' : '') + '><span>' + (cp ? 'Waiting on you' : 'Waiting on us') + '</span></label>' +
+      (f.openOnly ? '<span class="chip on">With open findings <button class="btn sm ghost" data-act="oilp-open-clear" aria-label="Remove this filter">✕</button></span>' : '') +
+      '<button class="btn sm ghost" data-act="oilp-clear">Clear</button></div>' +
+    (tags.length ? '<div class="row wrap mb small"><span class="faint">Tags:</span>' + tags.map(t => { const c = tagColor(t), on = f.tags.indexOf(t) > -1; return '<button class="tagc tagf' + (on ? ' on' : '') + '" style="background:' + c[1] + ';color:' + c[2] + '" data-act="oilp-tagf" data-t="' + esc(t) + '" aria-pressed="' + on + '">' + esc(t) + '</button>'; }).join('') + (f.tags.length ? '<span class="faint">projects with all ticked tags</span>' : '') + '</div>' : '') +
+    '<datalist id="oilp-taglist">' + tags.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+    list('★ Favourites', favs, f.favOnly || rows.length ? 'Click ☆ on a project to keep it here.' : 'No project matches the filters.') +
+    (f.favOnly ? '' : list('All projects', rows, 'No project matches the filters.')) + '</div>';
+}
+function myTagsModal() {
+  const p = myPrefs(), tags = myTags(), count = t => Object.keys(p.tags).filter(pid => p.tags[pid].indexOf(t) > -1).length;
+  const body = tags.length ? '<table class="t"><thead><tr><th>Tag</th><th>Rename (Enter)</th><th>Colour</th><th class="r">Projects</th><th></th></tr></thead><tbody>' + tags.map(t => '<tr><td>' + tagChip(t) + '</td>' +
+      '<td><input class="in sm tagren" data-old="' + esc(t) + '" value="' + esc(t) + '" aria-label="New name for ' + esc(t) + '"></td>' +
+      '<td class="nowrap">' + TAG_COLORS.map(c => '<button class="swatch' + (tagColor(t)[0] === c[0] ? ' on' : '') + '" style="background:' + c[1] + ';border-color:' + c[2] + '" data-act="oilp-tag-color" data-t="' + esc(t) + '" data-c="' + c[0] + '" title="' + c[0] + '" aria-label="Colour ' + c[0] + '"></button>').join('') + '</td>' +
+      '<td class="r num">' + count(t) + '</td><td class="r"><button class="btn sm ghost" data-act="oilp-tag-rm" data-t="' + esc(t) + '" title="Remove this tag from every project">Delete</button></td></tr>').join('') + '</tbody></table>'
+    : '<div class="empty">You have no tags yet. Type one in “+ tag” on a project and press Enter.</div>';
+  return modalShell('My tags', '<div class="small faint mb">Your tags are visible to you only. Renaming or deleting changes every project that carries the tag.</div>' + body, '<button class="btn" data-act="close-modal">Close</button>');
+}
+Object.assign(MODALS, { mytags: myTagsModal });
+function renameTag(oldN, newN) {
+  const p = myPrefs(); newN = newN.trim(); if (!newN || newN === oldN) return '';
+  Object.keys(p.tags).forEach(pid => { const l = p.tags[pid], i = l.indexOf(oldN); if (i > -1) { l.splice(i, 1); if (l.indexOf(newN) < 0) l.push(newN); } });
+  if (p.colors[oldN] && !p.colors[newN]) p.colors[newN] = p.colors[oldN]; delete p.colors[oldN];
+  UI.oilp.tags = UI.oilp.tags.map(t => t === oldN ? newN : t).filter((t, i, a) => a.indexOf(t) === i);
+  saveDb(); return 'Tag “' + oldN + '” renamed to “' + newN + '”.';
+}
+Object.assign(ACT, {
+  'oilp-fav': el => { const p = myPrefs(), i = p.fav.indexOf(el.dataset.pid); if (i > -1) p.fav.splice(i, 1); else p.fav.push(el.dataset.pid); saveDb(); render(); },
+  'oilp-tag-add': el => {
+    const pid = el.dataset.pid, v = (el.value || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (!v) return;
+    const p = myPrefs(), l = p.tags[pid] || (p.tags[pid] = []); if (l.indexOf(v) < 0) l.push(v); saveDb(); render();
+    const n = document.querySelector('.tagin[data-pid="' + pid + '"]'); if (n) n.focus();
+  },
+  'oilp-tag-del': el => { const p = myPrefs(), l = p.tags[el.dataset.pid] || [], i = l.indexOf(el.dataset.t); if (i > -1) l.splice(i, 1); if (!l.length) delete p.tags[el.dataset.pid]; saveDb(); render(); },
+  'oilp-tagf': el => { const f = UI.oilp, t = el.dataset.t, i = f.tags.indexOf(t); if (i > -1) f.tags.splice(i, 1); else f.tags.push(t); render(); },
+  'oilp-clear': () => { Object.assign(UI.oilp, { q: '', type: '', tags: [], favOnly: false, scope: 'ACTIVE', ours: false, openOnly: false }); render(); },
+  'oilp-open-clear': () => { UI.oilp.openOnly = false; render(); },
+  'oilp-mytags': () => { UI.modal = { kind: 'mytags' }; renderModal(); },
+  'oilp-tag-color': el => { myPrefs().colors[el.dataset.t] = el.dataset.c; saveDb(); render(); },
+  'oilp-tag-rm': el => {
+    const t = el.dataset.t, p = myPrefs(); if (!confirm('Remove the tag “' + t + '” from every project?')) return;
+    Object.keys(p.tags).forEach(pid => { p.tags[pid] = p.tags[pid].filter(x => x !== t); if (!p.tags[pid].length) delete p.tags[pid]; });
+    delete p.colors[t]; UI.oilp.tags = UI.oilp.tags.filter(x => x !== t); saveDb(); render();
+  },
+  'oilp-tag-ren': el => { const m = renameTag(el.dataset.old, el.value); render(); if (m) toast(m); },
+  'drill-oil': () => { Object.assign(UI.oilp, { q: '', type: '', tags: [], favOnly: false, scope: 'ACTIVE', ours: false, openOnly: true }); location.hash = '#/app/oil'; render(); }
+});
+Object.assign(CHG, { 'oilp-chk': el => { UI.oilp[el.dataset.k] = el.checked; render(); } });
+document.addEventListener('keydown', ev => {
+  const t = ev.target; if (ev.key !== 'Enter' || !t || !t.classList) return;
+  if (t.classList.contains('tagin')) { ev.preventDefault(); ACT['oilp-tag-add'](t); }
+  else if (t.classList.contains('tagren')) { ev.preventDefault(); ACT['oilp-tag-ren'](t); }
 });
 'use strict';
 UI.st = { bt: 'bt1', ptype: 'REDELIVERY', cl: 'clt1' };
