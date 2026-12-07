@@ -1432,7 +1432,7 @@ function buildSeed() {
   const pick = a => a[Math.floor(rnd() * a.length)];
   const today = todayISO();
   const db = {
-    meta: { schema: 7, app: 'FPS — Fleet Project System', demoVersion: '1.6.0', supportedVersion: '1.6.0', generatedAt: today },
+    meta: { schema: 8, app: 'FPS — Fleet Project System', demoVersion: '1.7.0', supportedVersion: '1.7.0', generatedAt: today },
     users: users(), refs: referenceData(), templates: templates(),
     prefs: {}, projects: [], milestones: [], tasks: [], oil: [], comments: [], files: [], notes: [], notifications: [], activity: [],
     seq: { project: 0, milestone: 0, task: 0, oil: 0, comment: 0, file: 0, note: 0, notification: 0, activity: 0, oilItemNo: 1000 }
@@ -1595,6 +1595,11 @@ function buildSeed() {
     [p.docCoordId, p.physCoordId].filter((v, i, a) => a.indexOf(v) === i).forEach(u => note(u, 'OIL', 'Finding #' + o.itemNo + ' is still open on ' + label(p) + '.', '#/app/oil/' + o.id, o.raisedDate, rnd() < 0.3));
   });
   extendSeed(db, rnd);
+  const liveOil = db.oil.filter(o => (o.status === 'OPEN' || o.status === 'PENDING') && ['COMPLETED', 'CANCELLED'].indexOf((db.projects.find(x => x.id === o.projectId) || {}).status) < 0)
+    .sort((a, b) => a.itemNo - b.itemNo || a.projectId.localeCompare(b.projectId));
+  const byBall = b => { const per = {}; liveOil.filter(o => o.ballInCourt === b).forEach(o => (per[o.projectId] = per[o.projectId] || []).push(o)); const lists = Object.keys(per).sort().map(k => per[k]), out = []; for (let i = 0; lists.some(l => l[i]); i++) lists.forEach(l => { if (l[i]) out.push(l[i]); }); return out; };
+  [byBall('INTERNAL').slice(0, 3), byBall('COUNTERPARTY').slice(0, 3)].forEach(list => list.forEach((o, k) => { o.targetDate = addDays(today, -(2 + k * 4)); }));
+  [byBall('INTERNAL').slice(3, 5), byBall('COUNTERPARTY').slice(3, 4)].forEach(list => list.forEach((o, k) => { o.targetDate = addDays(today, 1 + k * 2); }));
   db.notifications.sort((a, b) => b.at.localeCompare(a.at));
   return db;
 }
@@ -1605,12 +1610,30 @@ const S = { db: null, me: 'u1', today: todayISO() };
 function loadDb() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 7) { S.db = db; return; } }
+    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 8) { S.db = db; return; } }
   } catch (e) {   }
   S.db = buildSeed(); saveDb();
 }
 function saveDb() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S.db)); } catch (e) {   } }
-function resetDb() { S.db = buildSeed(); saveDb(); }
+function resetDb() { S.db = buildSeed(); runOilTargetAlerts(); saveDb(); }
+const OIL_SOON_DAYS = 3;
+function oilTargetState(o) {
+  if (!(o.status === 'OPEN' || o.status === 'PENDING') || !o.targetDate) return '';
+  const d = diffDays(o.targetDate, S.today); return d < 0 ? 'PAST' : d <= OIL_SOON_DAYS ? 'SOON' : '';
+}
+function runOilTargetAlerts() {
+  let n = 0;
+  S.db.oil.forEach(o => {
+    const p = project(o.projectId), st = oilTargetState(o); if (!st || !isActiveProject(p)) return;
+    const key = o.targetDate + ':' + st; if (o.targetAlert === key) return;
+    o.targetAlert = key;
+    const cpBall = o.ballInCourt === 'COUNTERPARTY', text = 'Finding #' + o.itemNo + ' on ' + pLabel(p) + (st === 'PAST' ? ' passed its target date (' + fmtDate(o.targetDate) + ')' : ' reaches its target date on ' + fmtDate(o.targetDate)) + ' — ';
+    const send = (uid, t) => { if (uid) { S.db.notifications.unshift({ id: nid('notification'), userId: uid, kind: 'OIL target', text: t, route: '#/app/oil/' + o.id, at: S.today + 'T07:00', read: false }); n++; } };
+    if (cpBall) { cpUsersOf(p).forEach(u => send(u.id, text + 'it waits for your answer.')); send(o.ownerId, text + 'the ball is with the counterparty (for information).'); }
+    else [o.ownerId, p.docCoordId].filter((v, i, a) => v && a.indexOf(v) === i).forEach(u => send(u, text + 'the ball is with our side.'));
+  });
+  return n;
+}
 const byId = (arr, id) => arr.find(x => x.id === id);
 const user = id => byId(S.db.users, id);
 const uname = id => { const u = user(id); return u ? u.name : (id ? id : 'Unassigned'); };
@@ -1730,6 +1753,8 @@ function attentionReasons(p) {
   if (g.lateMs) out.push(g.lateMs + ' late milestone' + (g.lateMs > 1 ? 's' : ''));
   if (g.overdue >= 3) out.push(g.overdue + ' overdue tasks');
   if (g.oilOpen) out.push(g.oilOpen + ' open finding' + (g.oilOpen > 1 ? 's' : ''));
+  const past = projOil(p.id).filter(o => oilTargetState(o) === 'PAST').length;
+  if (past) out.push(past + ' finding' + (past > 1 ? 's' : '') + ' past target');
   const d = diffDays(p.plannedDelivery, S.today);
   if (d >= 0 && d <= 21 && g.taskPct < 70) out.push('Delivery in ' + d + ' days at ' + g.taskPct + ' % tasks');
   if (!p.location) out.push('No location');
@@ -2076,7 +2101,7 @@ const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round
 const UI = {
   pf: { q: '', type: '', status: 'ACTIVE', lessor: '', fleet: '', location: '', coord: '', sort: 'plannedDelivery', dir: 1, tags: [], favOnly: false, openOnly: false, ours: false },
   tx: { q: '', project: '', type: '', milestone: '', assignee: '', status: 'OPEN', bucket: '', from: '', to: '', sort: 'dueDate', dir: 1, sel: {}, bulkUser: '', bulkDays: 7 },
-  oil: { q: '', project: '', ftype: '', category: '', status: '', ball: '', owner: '', doc: '', sel: {}, sort: 'itemNo', dir: -1 },
+  oil: { q: '', project: '', ftype: '', category: '', status: '', ball: '', owner: '', doc: '', target: '', sel: {}, sort: 'itemNo', dir: -1 },
   wl: { scale: 'daily' }, prod: { days: 90, user: '' }, db: { table: 'projects' }, tpl: { id: 'tpl-redelivery' },
   notif: 'unread', modal: null
 };
@@ -2365,6 +2390,7 @@ function pOil(p, ft) {
       fsel('oil.category', 'Category', opts(cats, f.category, 'Any')) +
       fsel('oil.status', 'Status', opts([['OPENISH', 'Open + Pending (active)'], ...OIL_STATUS.map(s => [s, s])], f.status, 'Any')) +
       fsel('oil.ball', 'Ball in court', opts([['INTERNAL', 'Our action'], ['COUNTERPARTY', 'Counterparty'], ['NONE', 'None (closed)']], f.ball, 'Any')) +
+      fsel('oil.target', 'Target date', opts([['PAST', 'Past target']], f.target, 'Any')) +
       (cp ? '' : fsel('oil.owner', 'Owner', userOpts(f.owner, 'Any'))) +
       (f.doc ? '<span class="chip on" title="Findings tied to this document branch">Document: ' + esc(f.doc === '*' ? 'any index item' : nodeName(p, f.doc)) + ' <button class="btn sm ghost" data-act="oil-doc-clear" aria-label="Remove the document filter">✕</button></span>' : '') +
       '<button class="btn sm ghost" data-act="clear-oil">Clear</button></div>' +
@@ -2395,7 +2421,9 @@ function pNotes(p) {
 }
 function pHistory(p) {
   const acts = S.db.activity.filter(a => a.projectId === p.id).sort((a, b) => b.at.localeCompare(a.at));
-  return '<div class="panel"><table class="t"><thead><tr><th style="width:150px">When</th><th style="width:150px">Who</th><th>What changed</th></tr></thead><tbody>' +
+  return '<div class="row mb"><div class="grow small faint">' + acts.length + ' change(s), newest first.</div>' + exportMenu([['hist-xlsx', 'Excel', 'data-id="' + p.id + '"'], ['hist-pdf', 'PDF (print)', 'data-id="' + p.id + '"']],
+      '<label class="f" style="color:var(--ink)"><span>Period</span><select class="in" data-act-change="hist-range">' + opts([['ALL', 'All'], ['30', 'Last 30 days'], ['90', 'Last 90 days']], UI.hist.range) + '</select></label><div class="mt">Who changed what and when, as listed here.</div>') + '</div>' +
+    '<div class="panel"><table class="t"><thead><tr><th style="width:150px">When</th><th style="width:150px">Who</th><th>What changed</th></tr></thead><tbody>' +
     acts.map(a => '<tr><td class="num small">' + esc(a.at.replace('T', ' ')) + '</td><td class="small">' + esc(uname(a.userId)) + '</td><td>' + esc(a.text) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 function taskRowsFiltered() {
@@ -2600,6 +2628,7 @@ function oilFiltered(list) {
     if (f.status === 'OPENISH' ? !(o.status === 'OPEN' || o.status === 'PENDING') || !isActiveProject(p) : f.status && o.status !== f.status) return false;
     if (f.ball && o.ballInCourt !== f.ball) return false;
     if (f.owner && o.ownerId !== f.owner) return false;
+    if (f.target === 'PAST' && oilTargetState(o) !== 'PAST') return false;
     if (f.q && [o.itemNo, o.reference, o.partNo, o.serialNo, o.finding, o.response, pLabelLong(p)].join(' ').toLocaleLowerCase('en').indexOf(f.q.toLocaleLowerCase('en')) < 0) return false;
     return true;
   });
@@ -2627,7 +2656,7 @@ function oilTable(list, showProject) {
         '<td class="small">' + (o.docCode ? '<a href="#" data-act="oil-goto-doc" data-id="' + o.id + '" title="Open this branch on the Documents screen">' + esc(docCodeLabel(o.docCode)) + '</a>' : '<span class="faint">—</span>') + '</td>' +
         '<td class="small" style="max-width:280px">' + esc(o.finding) + (np ? ' <span class="badge" title="' + np + ' photo(s)">📷 ' + np + '</span>' : '') + '</td><td class="small faint" style="max-width:220px">' + esc(o.response) + '</td>' +
         '<td>' + oilStatus(o.status) + (o.counterpartyStatus && o.counterpartyStatus !== 'OPEN' ? '<div class="small faint">cp: ' + o.counterpartyStatus.toLowerCase() + '</div>' : '') + '</td><td>' + bicTag(o) + '</td><td class="small">' + esc(uname(o.ownerId)) + '</td>' +
-        '<td class="num small">' + fmtDate(o.raisedDate) + '<div class="faint">' + age + ' d ' + (o.closedDate ? 'to close' : 'open') + '</div></td><td class="num small">' + fmtDate(o.targetDate) + '</td></tr>'; }).join('') : '<tr><td colspan="15" class="empty">No finding matches. Clear a filter or raise a new finding.</td></tr>') +
+        '<td class="num small">' + fmtDate(o.raisedDate) + '<div class="faint">' + age + ' d ' + (o.closedDate ? 'to close' : 'open') + '</div></td><td class="num small' + ({ PAST: ' tred', SOON: ' tamb' }[oilTargetState(o)] || '') + '"' + ({ PAST: ' title="Past target"', SOON: ' title="Target within ' + OIL_SOON_DAYS + ' days"' }[oilTargetState(o)] || '') + '>' + fmtDate(o.targetDate) + '</td></tr>'; }).join('') : '<tr><td colspan="15" class="empty">No finding matches. Clear a filter or raise a new finding.</td></tr>') +
     '</tbody></table></div>';
 }
 function oilBallPanel(list) {
@@ -2665,9 +2694,9 @@ function viewProductivity() {
 function viewNotifications() {
   const all = S.db.notifications.filter(n => n.userId === S.me), list = UI.notif === 'unread' ? all.filter(n => !n.read) : all;
   return '<div class="page read"><div class="row mb"><h2 class="grow">Notifications — ' + esc(me().name) + '</h2>' +
-    '<button class="btn sm ' + (UI.notif === 'unread' ? 'primary' : '') + '" data-act="notif-filter" data-s="unread">Unread ' + all.filter(n => !n.read).length + '</button><button class="btn sm ' + (UI.notif === 'all' ? 'primary' : '') + '" data-act="notif-filter" data-s="all">All ' + all.length + '</button><button class="btn sm" data-act="notif-all-read">Mark all as read</button><button class="btn sm" data-act="clear-notif-read"' + (all.some(n => n.read) ? '' : ' disabled') + ' title="Delete every read notification">Clear read</button><button class="btn sm danger" data-act="clear-notif-all"' + (all.length ? '' : ' disabled') + ' title="Delete all your notifications">Clear all</button></div>' +
+    '<button class="btn sm ' + (UI.notif === 'unread' ? 'primary' : '') + '" data-act="notif-filter" data-s="unread">Unread ' + all.filter(n => !n.read).length + '</button><button class="btn sm ' + (UI.notif === 'all' ? 'primary' : '') + '" data-act="notif-filter" data-s="all">All ' + all.length + '</button><button class="btn sm" data-act="notif-all-read">Mark all as read</button><button class="btn sm" data-act="clear-notif-read"' + (all.some(n => n.read) ? '' : ' disabled') + ' title="Delete every read notification">Clear read</button><button class="btn sm" data-act="digest-open" title="What the Monday e-mail would contain for you">Weekly digest preview</button><button class="btn sm danger" data-act="clear-notif-all"' + (all.length ? '' : ' disabled') + ' title="Delete all your notifications">Clear all</button></div>' +
     '<div class="panel">' + (list.length ? list.map(n => '<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line-2);' + (n.read ? 'opacity:.65' : '') + '">' +
-      '<span class="badge ' + ({ Assignment: 'b-blue', Reassignment: 'b-blue', Comment: 'b-violet', Overdue: 'b-red', OIL: 'b-mag', 'Important change': 'b-amber', 'Date change': 'b-amber' }[n.kind] || '') + '" style="width:120px;text-align:center">' + esc(n.kind) + '</span>' +
+      '<span class="badge ' + ({ Assignment: 'b-blue', Reassignment: 'b-blue', Comment: 'b-violet', Overdue: 'b-red', OIL: 'b-mag', 'OIL target': 'b-red', 'Important change': 'b-amber', 'Date change': 'b-amber' }[n.kind] || '') + '" style="width:120px;text-align:center">' + esc(n.kind) + '</span>' +
       '<div class="grow"><a href="' + n.route + '" data-act="notif-open" data-id="' + n.id + '">' + esc(n.text) + '</a><div class="small faint">' + esc(n.at.replace('T', ' ')) + '</div></div>' +
       (n.read ? '<button class="btn sm ghost" data-act="notif-read" data-id="' + n.id + '" data-v="0">Mark unread</button>' : '<button class="btn sm" data-act="notif-read" data-id="' + n.id + '" data-v="1">Mark read</button>') + '<button class="btn sm ghost" data-act="del-notif" data-id="' + n.id + '" title="Delete this notification (Ctrl+Z brings it back)" aria-label="Delete notification">✕</button></div>').join('') : '<div class="empty">You are all caught up.</div>') + '</div></div>';
 }
@@ -2698,7 +2727,7 @@ const SCHEMA = {
   milestones: ['Project stages, each with its own date.', [['id', 'string', 'Primary key'], ['projectId', 'FK → projects', ''], ['key / name', 'string', 'From template'], ['date', 'date', 'Milestone Date'], ['completed / completedDate', 'bool / date', 'Realisation'], ['order', 'int', 'Display order']]],
   tasks: ['Work items; Workload is computed from these.', [['id', 'string', 'Primary key'], ['projectId', 'FK → projects', ''], ['name / desc', 'string', ''], ['type', 'enum', 'DOCUMENT · PHYSICAL'], ['relation', 'enum', 'LINKED (follows milestone) · INDEPENDENT'], ['source', 'enum', 'TEMPLATE · MANUAL'], ['milestoneId / dayOffset', 'FK / int', 'Due Date = Milestone Date + Day Offset'], ['dueDate', 'date', 'Stored, recalculated on milestone change'], ['assigneeId / assignedDate', 'FK / date', 'Assignment Date restarts on reassignment'], ['weight', 'int 0–100', 'Base Weight'], ['status / completedDate / completedBy', 'enum / date / FK', 'OPEN · COMPLETED']]],
   prefs: ['Personal favourites and tags of the OIL screen, per user. Only that user sees them.', [['userId', 'key', 'One entry per person'], ['fav', 'projectId[]', 'Favourite projects'], ['tags', 'projectId → tag[]', 'Free-text tags per project'], ['colors', 'tag → colour', 'One of eight colours, chosen in My tags']]],
-  oil: ['Open Item List — physical and document findings. Not part of Workload.', [['id / itemNo', 'string / int', 'Item No is the human reference'], ['projectId', 'FK → projects', ''], ['findingType', 'enum', 'DOCUMENT · PHYSICAL'], ['category', 'string', 'From OIL category list'], ['reference / partNo / serialNo / zone', 'string', 'Traceability'], ['finding / response', 'text', 'Raised finding and counterparty remark'], ['status', 'enum', 'OPEN · PENDING · CLOSED · EXCEPTION'], ['counterpartyStatus', 'enum', 'OPEN · CLOSED · ACCEPTED'], ['ballInCourt', 'enum', 'INTERNAL · COUNTERPARTY · NONE'], ['raisedBy / raisedByUserId / ownerId', 'enum / FK / FK', ''], ['raisedDate / targetDate / closedDate', 'date', ''], ['exceptionNote', 'text', 'Required for EXCEPTION'], ['taskId / milestoneId', 'FK', 'Optional link; milestone = gate (TA)'], ['docCode', 'string', 'Document index item or section the finding is about (e.g. B001A, F005#2, C)'], ['photos[]', 'name, art, by, at', 'Photo file names (the demo draws a stand-in picture; the real system stores the file)']]],
+  oil: ['Open Item List — physical and document findings. Not part of Workload.', [['id / itemNo', 'string / int', 'Item No is the human reference'], ['projectId', 'FK → projects', ''], ['findingType', 'enum', 'DOCUMENT · PHYSICAL'], ['category', 'string', 'From OIL category list'], ['reference / partNo / serialNo / zone', 'string', 'Traceability'], ['finding / response', 'text', 'Raised finding and counterparty remark'], ['status', 'enum', 'OPEN · PENDING · CLOSED · EXCEPTION'], ['counterpartyStatus', 'enum', 'OPEN · CLOSED · ACCEPTED'], ['ballInCourt', 'enum', 'INTERNAL · COUNTERPARTY · NONE'], ['raisedBy / raisedByUserId / ownerId', 'enum / FK / FK', ''], ['raisedDate / targetDate / closedDate', 'date', ''], ['targetAlert', 'string', 'Target date + SOON / PAST of the last target notice, so each is sent once'], ['exceptionNote', 'text', 'Required for EXCEPTION'], ['taskId / milestoneId', 'FK', 'Optional link; milestone = gate (TA)'], ['docCode', 'string', 'Document index item or section the finding is about (e.g. B001A, F005#2, C)'], ['photos[]', 'name, art, by, at', 'Photo file names (the demo draws a stand-in picture; the real system stores the file)']]],
   aircraft: ['Fleet register — a copy of the operator’s master data, refreshed by the sync. Key: MSN.', [['id', 'string', 'Primary key'], ['msn', 'string', 'Unique key used by sync and import — never duplicated'], ['registration / aircraftType / fleet / aoc / lessor / base', 'string', 'Operator-owned (read-only in FPS)'], ['fleetStatus', 'enum', 'FPS-owned: IN_OPERATION · LEFT_FLEET · NOT_IN_FLEET — applies when no project is open'], ['opStatus', 'enum', 'In service · Maintenance · AOG · Stored · Pre-induction · Phased out'], ['fh / fc / mfgYear', 'number', 'Operator-owned'], ['source', 'enum', 'OPERATOR · FPS (created by a project before the operator record exists)'], ['syncedAt', 'datetime', 'Last refresh from the operator'], ['fpsNote', 'text', 'FPS-owned — the sync never overwrites it']]],
   components: ['Engines, APUs, landing gears. Actual position = installedOn (single source of truth, from the operator M&E system).', [['id', 'string', 'Primary key'], ['type', 'enum', 'ENGINE · APU · NLG · MLG'], ['pn / sn', 'string', 'Part and serial number'], ['fits', 'string[]', 'Aircraft types it may be installed on'], ['owner / isLeased', 'string / bool', 'Owner (operator or a lessor)'], ['installedOn', '{aircraftId, position} | null', 'null = spare in stores'], ['tsn / csn', 'number', 'Time / cycles since new'], ['history[]', 'at, text', 'Movements']]],
   checklists: ['Project checklists. Marks + − ? ! per mark column; an item can link to an OIL finding.', [['id / projectId / name', '', ''], ['templateId / findingType', 'FK / enum', 'Template used (empty = blank or Excel import); DOCUMENT or PHYSICAL'], ['cols[]', 'id, name, cp', 'Mark columns; cp = reserved for the counterparty'], ['cpVisible', 'bool', 'The counterparty sees it (when the project is shared) and fills in only its own column'], ['rows[]', 'type head|item, text, marks{col:mark}, note, cpNote, oilId', 'A flat list; items belong to the heading above them']]],
@@ -3074,7 +3103,7 @@ const ACT = {
   sortdir: el => { UI[el.dataset.area].dir *= -1; render(); },
   'clear-pf': () => { Object.assign(UI.pf, { q: '', type: '', status: 'ACTIVE', lessor: '', fleet: '', location: '', coord: '', tags: [], favOnly: false, openOnly: false, ours: false }); render(); },
   'clear-tx': () => { Object.assign(UI.tx, { q: '', project: '', type: '', milestone: '', assignee: '', status: 'OPEN', bucket: '', from: '', to: '' }); render(); },
-  'clear-oil': () => { Object.assign(UI.oil, { q: '', category: '', status: '', ball: '', owner: '', doc: '' }); render(); },
+  'clear-oil': () => { Object.assign(UI.oil, { q: '', category: '', status: '', ball: '', owner: '', doc: '', target: '' }); render(); },
   noop: () => {},
   'tx-bulk': el => {
     const op = el.dataset.op, ids = Object.keys(UI.tx.sel).filter(k => UI.tx.sel[k] && task(k)), days = Math.round(Number(UI.tx.bulkDays));
@@ -3275,7 +3304,7 @@ function oldHash() {
   location.replace(to); return true;
 }
 function boot() {
-  loadDb();
+  loadDb(); if (runOilTargetAlerts()) saveDb();
   const saved = localStorage.getItem('fps_demo_me'); if (saved && user(saved)) S.me = saved;
   oldHash();
   if (window.innerWidth && window.innerWidth <= 600) UI.nav.collapsed = true;
@@ -3312,7 +3341,7 @@ function extendSeed(db, rnd) {
   const today = db.meta.generatedAt, pick = a => a[Math.floor(rnd() * a.length)];
   const sid = (k, pre) => { db.seq[k] = (db.seq[k] || 0) + 1; return pre + db.seq[k]; };
   const syncedAt = addDays(today, -1) + 'T06:15';
-  db.meta.schema = 7;
+  db.meta.schema = 8;
   Object.assign(db, { aircraft: [], components: [], salesPlan: {}, checklists: [], docs: [], clTemplates: clTemplatesSeed() });
   db.sync = { source: 'Operator fleet & M&E database (simulated)', schedule: 'Automatic every 15 minutes', lastSyncAt: syncedAt, runs: [] };
   const mkAc = o => { const a = Object.assign({ id: sid('aircraft', 'ac'), source: 'OPERATOR', syncedAt, fpsNote: '' }, o); db.aircraft.push(a); return a; };
@@ -3852,7 +3881,8 @@ function viewMatrix() {
   const quickBar = f.quick ? '<div class="quickbar">Quick assign: <b>' + esc(uname(f.quick)) + '</b> — click cells to assign. Each assignment can be undone with Ctrl+Z. <button class="btn sm" data-act="mx-quick" data-id="' + f.quick + '">Stop (Esc)</button></div>' : '';
   return '<div class="page wide"><div class="row mb"><h2 class="grow">Task Distribution</h2>' + exportMenu([['mx-xlsx', 'Excel'], ['mx-pdf', 'PDF (print)'], ['mx-csv', 'CSV']],
     [['due', 'Due date'], ['status', 'Status (✓ completed, overdue)'], ['coord', 'Coordinator rows']].map(k => '<label class="switch" style="color:var(--ink)"><input type="checkbox" data-act-change="mx-exp" data-k="' + k[0] + '"' + (f.exp[k[0]] ? ' checked' : '') + '><span>' + k[1] + '</span></label>').join('') +
-    '<div class="mt">' + (nTick ? nTick + ' ticked project(s).' : 'All ' + cols.length + ' project(s) shown.') + ' Tick projects in the column headers to export only those.</div>', 'Export' + (nTick ? ' <span class="badge b-blue">' + nTick + '</span>' : '')) + '</div>' +
+    '<div class="mt">' + (nTick ? nTick + ' ticked project(s).' : 'All ' + cols.length + ' project(s) shown.') + ' Tick projects in the column headers to export only those.</div>', 'Export' + (nTick ? ' <span class="badge b-blue">' + nTick + '</span>' : '')) +
+    (!isCp(S.me) && cols.some(p => canEditProject(S.me, p)) ? '<label class="btn" title="Read the Assigned User back from an exported file: blank keeps, “Unassigned” unassigns">Import from Excel<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="mx-xlsx-in"></label>' : '') + '</div>' +
     '<div class="filters">' + fsel('mx.type', 'Project Type (rows = its template tasks)', opts(TYPE_KEYS.map(k => [k, PROJECT_TYPES[k].label]), f.type)) + fsel('mx.st', 'Projects', opts([['ACTIVE', 'Active'], ['ALL', 'Active + completed']], f.st)) +
       '<div class="small faint grow">Keys: arrows / Tab / Home / End move · Enter or double-click opens the task · Del unassigns · Space completes / reopens · double-click a coordinator to change it</div></div>' +
     quickBar +
@@ -4500,7 +4530,7 @@ function nextDocCode(p, sec) {
   nodeDocs(p, sec).forEach(d => { const m = /^[A-Z](\d+)/.exec(d.code); if (m) max = Math.max(max, +m[1]); });
   return letter + String(max + 1).padStart(3, '0');
 }
-UI.dc = { hist: false, open: {}, q: '' };
+UI.dc = { hist: false, open: {}, q: '', sel: {} };
 function docProjectTab(p, x) {
   if (!(p.bibleSecs || []).length) return '<div class="empty panel">This project has no document index.</div>';
   const node = x ? decodeURIComponent(x) : '';
@@ -4572,7 +4602,7 @@ function docTable(p, node, docs) {
   const cp = isCp(S.me), man = canManageBible(S.me, p), sec = secOf(p, node), oil = projOil(p.id).filter(o => o.docCode);
   const rows = docs.map(d => {
     const t = docTask(d), ed = canEditDoc(S.me, d), n = oil.filter(o => o.docCode === d.code && isOpenOil(o)).length, dis = ed ? '' : ' disabled';
-    return '<tr data-ctx="doc" data-pid="' + p.id + '" data-node="' + esc(d.code) + '"><td class="num"><a href="#" data-act="go" data-href="' + docBase(p) + encodeURIComponent(d.code) + '"><b>' + esc(docCodeLabel(d.code)) + '</b></a></td><td>' + esc(d.text) + '</td>' +
+    return '<tr data-ctx="doc" data-pid="' + p.id + '" data-node="' + esc(d.code) + '"' + (UI.dc.sel[d.id] ? ' class="ticked"' : '') + '>' + (cp ? '' : '<td class="c"><input type="checkbox" data-act-change="dc-tick" data-id="' + d.id + '"' + (UI.dc.sel[d.id] ? ' checked' : '') + ' aria-label="Tick ' + esc(docCodeLabel(d.code)) + '"></td>') + '<td class="num"><a href="#" data-act="go" data-href="' + docBase(p) + encodeURIComponent(d.code) + '"><b>' + esc(docCodeLabel(d.code)) + '</b></a></td><td>' + esc(d.text) + '</td>' +
       (cp ? '' : '<td><select class="in sm dst-' + d.st.replace('/', '') + '" data-act-change="dc-set" data-k="st" data-id="' + d.id + '"' + dis + '>' + opts(DOC_STATUS, d.st) + '</select></td>' +
         '<td class="c"><button class="mk ' + (d.sh ? 'm-ok' : 'm-no') + '" data-act="dc-share" data-id="' + d.id + '"' + dis + ' title="' + (d.sh ? 'Shared (+)' : 'Not shared yet (−)') + '">' + (d.sh ? '+' : '−') + '</button></td>' +
         '<td class="small">' + (t ? '<a href="#" data-act="open-task" data-id="' + t.id + '">' + esc(t.name) + '</a><div class="faint">' + (t.assigneeId ? esc(uname(t.assigneeId)) : 'unassigned') + '</div>' : '<span class="faint">no task</span><select class="in sm" data-act-change="dc-set" data-k="uid" data-id="' + d.id + '"' + dis + '>' + userOpts(d.uid, '— responsible —') + '</select>') + '</td>' +
@@ -4582,7 +4612,13 @@ function docTable(p, node, docs) {
   }).join('');
   const add = man && sec ? '<div class="row wrap mt"><input class="in" id="dc-new-code" style="width:110px" value="' + esc(nextDocCode(p, node)) + '" aria-label="Code"><input class="in grow" id="dc-new-text" placeholder="New item in ' + esc(secLabel(sec)) + ' (Enter)"><button class="btn sm" data-act="dc-add" data-pid="' + p.id + '" data-sec="' + esc(node) + '">Add item</button><span class="small faint">Only this aircraft changes; the template stays as it is.</span></div>' : '';
   return '<div class="panel mb"><div class="ph"><h4 class="grow">Documents</h4>' + (cp ? '<span class="small faint">Statuses are internal and not shown to the counterparty.</span>' : '<span class="small faint">' + DOC_STATUS.join(' · ') + ' · + / − shared</span>') + '</div><div class="pb">' +
-    '<div class="tablewrap" style="max-height:none"><table class="t"><thead><tr><th>Code</th><th>Document</th>' + (cp ? '' : '<th>Status</th><th title="Shared with the counterparty">+/−</th><th>Task / responsible</th><th>Note</th>') + '<th>OIL category</th><th class="r">Open findings</th>' + (man ? '<th></th>' : '') + '</tr></thead><tbody>' + (rows || '<tr><td colspan="9" class="empty">No item in this branch.</td></tr>') + '</tbody></table></div>' + add + '</div></div>';
+    (cp ? '' : docBulkBar(p, docs)) + '<div class="tablewrap" style="max-height:none"><table class="t"><thead><tr>' + (cp ? '' : '<th class="c"><input type="checkbox" data-act-change="dc-tick-all" data-pid="' + p.id + '" data-node="' + esc(node) + '" title="Tick every item of this branch"' + (docs.length && docs.every(d => UI.dc.sel[d.id]) ? ' checked' : '') + ' aria-label="Tick all items of this branch"></th>') + '<th>Code</th><th>Document</th>' + (cp ? '' : '<th>Status</th><th title="Shared with the counterparty">+/−</th><th>Task / responsible</th><th>Note</th>') + '<th>OIL category</th><th class="r">Open findings</th>' + (man ? '<th></th>' : '') + '</tr></thead><tbody>' + (rows || '<tr><td colspan="10" class="empty">No item in this branch.</td></tr>') + '</tbody></table></div>' + add + '</div></div>';
+}
+function docBulkBar(p, docs) {
+  const ids = docs.filter(d => UI.dc.sel[d.id]).map(d => d.id); if (!ids.length) return '';
+  return '<div class="bulkbar mb"><b>' + ids.length + ' ticked</b><span class="row"><span class="small">Status</span>' + DOC_STATUS.map(s => '<button class="btn sm" data-act="dc-bulk" data-k="st" data-v="' + s + '" data-pid="' + p.id + '">' + s + '</button>').join('') + '</span>' +
+    '<span class="row"><span class="small">Shared</span><button class="btn sm" data-act="dc-bulk" data-k="sh" data-v="1" data-pid="' + p.id + '" title="Mark shared with the counterparty">+</button><button class="btn sm" data-act="dc-bulk" data-k="sh" data-v="0" data-pid="' + p.id + '" title="Mark not shared">−</button></span>' +
+    '<button class="btn sm ghost" data-act="dc-unsel">Clear ticks</button></div>';
 }
 function docFindings(p, node, list) {
   list = list.slice().sort((a, b) => isOpenOil(b) - isOpenOil(a) || b.itemNo - a.itemNo);
@@ -4636,6 +4672,13 @@ function copyText(s) {
 }
 Object.assign(ACT, {
   'dc-tog': (el, ev) => { ev.stopPropagation(); UI.dc.open[el.dataset.k] = el.dataset.open !== '1'; render(); },
+  'dc-bulk': el => {
+    const k = el.dataset.k, v = k === 'sh' ? el.dataset.v === '1' : el.dataset.v, ds = projDocs(el.dataset.pid).filter(d => UI.dc.sel[d.id]);
+    let ok = 0; const bad = [];
+    ds.forEach(d => { const e = A.setDoc(d.id, k, v); if (e) bad.push(docCodeLabel(d.code) + ': ' + e); else ok++; });
+    render(); toast(ok + ' item(s) set to ' + (k === 'sh' ? (v ? 'shared (+)' : 'not shared (−)') : v) + (bad.length ? '; ' + bad.length + ' skipped — ' + bad.slice(0, 2).join(' · ') + (bad.length > 2 ? ' …' : '') : '') + '. Ctrl+Z undoes all.', !!bad.length && !ok);
+  },
+  'dc-unsel': () => { UI.dc.sel = {}; render(); },
   'dc-share': el => { const d = byId(S.db.docs, el.dataset.id); done(A.setDoc(d.id, 'sh', !d.sh)); },
   'dc-add': el => { const e = A.addDocItem(el.dataset.pid, el.dataset.sec, val('dc-new-code'), val('dc-new-text')); if (done(e, e ? '' : 'Item added to this aircraft’s index.')) { const i = document.getElementById('dc-new-text'); if (i) i.focus(); } },
   'dc-del': el => { const d = byId(S.db.docs, el.dataset.id), n = S.db.oil.filter(o => o.projectId === d.projectId && o.docCode === d.code).length;
@@ -4654,6 +4697,8 @@ Object.assign(ACT, {
     copyText(c.kind === 'task' ? pLabel(p) + ' · task “' + (task(c.tid) || {}).name + '”' : c.kind === 'file' ? pLabel(p) + ' · file “' + (byId(S.db.files, c.fid) || {}).name + '”' : pLabel(p) + ' · ' + nodeName(p, c.node)); }
 });
 Object.assign(CHG, {
+  'dc-tick': el => { UI.dc.sel[el.dataset.id] = el.checked; render(); },
+  'dc-tick-all': el => { nodeDocs(project(el.dataset.pid), el.dataset.node).forEach(d => { UI.dc.sel[d.id] = el.checked; }); render(); },
   'dc-set': el => { const k = el.dataset.k; done(A.setDoc(el.dataset.id, k, el.value), k === 'st' ? 'Status → ' + el.value + '.' : ''); if (k !== 'st') render(); },
   'dc-hist': el => { UI.dc.hist = el.checked; render(); },
   'dc-upload': el => { const f = el.files[0]; if (!f) return; const p = project(el.dataset.pid);
@@ -4930,7 +4975,7 @@ function exportPdf(list, scope, pid) {
   const title = 'OIL report — ' + (scope === 'aircraft' ? pLabelLong(project(pid)) : scope === 'ticked' ? 'ticked findings' : 'filtered list');
   const byP = {}; list.forEach(o => { (byP[o.projectId] = byP[o.projectId] || []).push(o); });
   const css = '.cv{margin-top:6px;padding-top:4px;border-top:1px dashed #CBD3D6}.cv div{margin-top:2px}body{font:11px/1.4 "Segoe UI",Arial,sans-serif;color:#1B2A33;margin:18mm 14mm}h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #1B2A33}.m{color:#6E7C84}.f{border:1px solid #CBD3D6;padding:8px 10px;margin:0 0 8px;page-break-inside:avoid}.h{display:flex;gap:10px;font-weight:600}.h span{font-weight:400}dl{display:grid;grid-template-columns:120px 1fr;gap:2px 8px;margin:6px 0}dt{color:#6E7C84}dd{margin:0}.ph{display:flex;gap:8px;flex-wrap:wrap}.ph figure{margin:0;border:1px solid #E2E7E9;padding:4px;width:130px}.ph pre{font:9px/1.15 Consolas,monospace;margin:0}.ph figcaption{font-size:9px;color:#6E7C84;word-break:break-all}.b{border:1px solid #999;border-radius:8px;padding:0 6px;font-size:10px}';
-  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body><h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · ' + list.length + ' finding(s) · printed by ' + esc(uname(S.me)) + '</div>' +
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + pdfFooterCss() + '</style></head><body><h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · ' + list.length + ' finding(s) · printed by ' + esc(uname(S.me)) + '</div>' +
     Object.keys(byP).map(k => { const p = project(k), os = byP[k];
       return '<h2>' + esc(pLabelLong(p)) + ' · ' + esc(PROJECT_TYPES[p.type].label) + ' <span class="m">' + os.filter(isOpenOil).length + ' open of ' + os.length + '</span></h2>' + os.map(o => '<div class="f"><div class="h">#' + o.itemNo + ' <span class="b">' + o.status + '</span><span>' + esc(o.findingType + ' · ' + o.category) + '</span><span class="m">' + (o.ballInCourt === 'COUNTERPARTY' ? 'ball: counterparty' : o.ballInCourt === 'INTERNAL' ? 'ball: our side' : '') + '</span></div>' +
         '<dl><dt>Reference</dt><dd>' + esc(o.reference) + (o.partNo ? ' · P/N ' + esc(o.partNo) : '') + (o.serialNo ? ' · S/N ' + esc(o.serialNo) : '') + (o.zone ? ' · Zone ' + esc(o.zone) : '') + '</dd>' + (o.docCode ? '<dt>Document</dt><dd>' + esc(nodeName(p, o.docCode)) + '</dd>' : '') + '<dt>Finding</dt><dd>' + esc(o.finding) + '</dd><dt>Response</dt><dd>' + (esc(o.response) || '—') + '</dd>' +
@@ -5074,6 +5119,40 @@ function docXlsxButtons(p) {
   return exportMenu([['doc-xlsx-out', 'Excel', 'data-pid="' + p.id + '"'], ['doc-pdf', 'PDF (print)', 'data-pid="' + p.id + '"']], 'The whole index of ' + esc(pLabel(p)) + '.') +
     (imp ? '<label class="btn" title="Read Status and Shared back from an exported file">Import Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="doc-xlsx-in" data-pid="' + p.id + '"></label>' : '');
 }
+const mxCellName = v => String(v || '').split(' · ')[0].replace(/\s*✓\s*$/, '').trim();
+function mxImportPlan(rows) {
+  const type = UI.mx.type, h = rows[0].map(x => String(x).trim()), ti = xHead(rows).indexOf('task');
+  if (ti < 0) return { err: 'No “Task” column found. Export the Task Distribution first and fill in that file.' };
+  const skips = [], cols = [];
+  h.forEach((x, i) => {
+    if (i === ti || /^weight$/i.test(x) || !x) return;
+    const m = /\(MSN\s*([^)]+)\)\s*$/i.exec(x);
+    if (!m) { skips.push('Column “' + x + '”: no “(MSN …)” in the header — column ignored.'); return; }
+    const p = S.db.projects.find(q => q.type === type && isActiveProject(q) && String(q.msn).toUpperCase() === m[1].trim().toUpperCase());
+    if (!p) { skips.push('Column “' + x + '”: no active ' + PROJECT_TYPES[type].label + ' project with MSN ' + m[1].trim() + '.'); return; }
+    cols.push({ i, p });
+  });
+  if (!cols.length) return { err: 'No project column of an active ' + PROJECT_TYPES[type].label + ' project found (headers look like “XX-FPB (MSN 38412)”). Choose the same Project Type as the file.' };
+  const users = workUsers(), byName = new Map(users.map(u => [u.name.toLowerCase(), u])), out = [], seen = new Set();
+  rows.slice(1).forEach((r, k) => {
+    const line = 'Row ' + (k + 2), name = xCell(r, ti); if (!name || /^(document|physical) coordinator$/i.test(name)) return;
+    cols.forEach(({ i, p }) => {
+      const raw = mxCellName(r[i]); if (!raw) return;
+      const t = projTasks(p.id).find(x => x.source === 'TEMPLATE' && x.name.toLowerCase() === name.toLowerCase());
+      const where = line + ' (' + name + ' · ' + pLabel(p) + ')';
+      if (!t) { skips.push(where + ': no such template task on this project.'); return; }
+      if (seen.has(t.id)) { skips.push(where + ': the task appears twice — only the first row is used.'); return; }
+      seen.add(t.id);
+      let uid;
+      if (/^unassigned$/i.test(raw)) uid = '';
+      else { const u = byName.get(raw.toLowerCase()); if (!u) { skips.push(where + ': “' + raw + '” is not a user name.'); return; } uid = u.id; }
+      if ((t.assigneeId || '') === uid) return;
+      if (!canManageTask(S.me, t)) { skips.push(where + ': ' + (why(S.me, p) || 'only the Document Coordinator of this project or a manager assigns') + '.'); return; }
+      out.push({ id: t.id, label: pLabel(p) + ' · ' + t.name, changes: [{ f: 'Assigned User', from: t.assigneeId ? uname(t.assigneeId) : 'Unassigned', to: uid ? uname(uid) : 'Unassigned', v: uid }], on: true });
+    });
+  });
+  return { rows: out, skips };
+}
 function clCols(cl) { const cp = isCp(S.me); return cp ? cl.cols.filter(c => cpCol(c)) : cl.cols; }
 function clSheet(cl) {
   const cp = isCp(S.me), cols = clCols(cl), showCp = !!cl.cpVisible;
@@ -5167,6 +5246,10 @@ const XIMP_APPLY = {
     let n = 0, bad = []; w.rows.filter(r => r.on).forEach(r => r.changes.forEach(c => { const e = A.setDoc(r.id, c.k, c.v); if (e) bad.push(e); else n++; }));
     return n + ' document change(s) applied' + (bad.length ? '; ' + bad.length + ' refused: ' + bad[0] : '.');
   },
+  mx(w) {
+    let n = 0; const bad = []; w.rows.filter(r => r.on).forEach(r => { const e = A.assignTask(r.id, r.changes[0].v); if (e) bad.push(e); else n++; });
+    return n + ' assignment(s) applied' + (bad.length ? '; ' + bad.length + ' refused: ' + bad[0] : '.');
+  },
   cl(w) {
     const cl = checklist(w.clId), p = project(cl.projectId); let n = 0;
     w.rows.filter(r => r.on).forEach(r => { const row = cl.rows.find(x => x.id === r.id); r.changes.forEach(c => { if (c.col) row.marks[c.col] = c.to; else row[c.note] = c.to; n++; }); });
@@ -5179,6 +5262,11 @@ Object.assign(CHG, {
     const f = el.files[0], p = project(el.dataset.pid); el.value = ''; if (!f) return;
     xlsxRead(f, rows => { const plan = docImportPlan(p, rows); if (plan.err) { toast(plan.err, true); return; }
       ximpOpen({ kind: 'doc', title: 'Import document statuses — ' + pLabel(p), what: 'Document', source: f.name, rows: plan.rows, skips: plan.skips }); });
+  },
+  'mx-xlsx-in': el => {
+    const f = el.files[0]; el.value = ''; if (!f) return;
+    xlsxRead(f, rows => { const plan = mxImportPlan(rows); if (plan.err) { toast(plan.err, true); return; }
+      ximpOpen({ kind: 'mx', title: 'Import assignments — ' + PROJECT_TYPES[UI.mx.type].label, what: 'Project · task', source: f.name, rows: plan.rows, skips: plan.skips }); });
   },
   'cl-xlsx-in': el => {
     const f = el.files[0], cl = checklist(el.dataset.cl); el.value = ''; if (!f) return;
@@ -5300,12 +5388,17 @@ document.addEventListener('keydown', ev => {
   else if (t.classList.contains('tagren')) { ev.preventDefault(); ACT['pf-tag-ren'](t); }
 });
 'use strict';
+const cssStr = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+function pdfFooterCss() {
+  const left = 'FPS · ' + fmtDate(S.today) + ' · prepared by ' + uname(S.me) + (HAS_GUIDE ? '' : ' · Fictional sample data');
+  return '@page{@bottom-left{content:' + cssStr(left) + ';font:9px "Segoe UI",Arial,sans-serif;color:#5F6E76}@bottom-right{content:"Page " counter(page) " / " counter(pages);font:9px "Segoe UI",Arial,sans-serif;color:#5F6E76}}';
+}
 function printHtml(title, body, extraCss) {
   const css = 'body{font:11px/1.45 "Segoe UI",Arial,sans-serif;color:#1B2A33;margin:16mm 14mm}h1{font-size:19px;margin:0 0 2px}h2{font-size:13.5px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1B2A33}' +
     '.m{color:#5F6E76}table{width:100%;border-collapse:collapse;margin:4px 0 6px}th,td{text-align:left;padding:3px 6px;border-bottom:1px solid #D5DCDF;vertical-align:top}th{font-size:10px;color:#5F6E76;text-transform:uppercase;letter-spacing:.03em}' +
     '.kv{display:grid;grid-template-columns:150px 1fr 150px 1fr;gap:2px 10px}.kv b{font-weight:600}.late{color:#B3261E;font-weight:600}.soon{color:#8A6200}.done{color:#1E5E37}.none{color:#5F6E76;font-style:italic}' +
     '@page{margin:12mm}h2{page-break-after:avoid}tr{page-break-inside:avoid}';
-  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + (extraCss || '') + '</style></head><body>' + body + '</body></html>';
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + (extraCss || '') + pdfFooterCss() + '</style></head><body>' + body + '</body></html>';
   const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
   const d = fr.contentWindow.document; d.open(); d.write(html); d.close();
   setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 250);
@@ -5397,6 +5490,13 @@ function exportMenu(items, note, label, small, left) {
     items.map(it => '<button class="btn ghost" data-act="' + it[0] + '" ' + (it[2] || '') + '>' + it[1] + '</button>').join('') +
     (note ? '<div class="small faint">' + note + '</div>' : '') + '</div></details>';
 }
+UI.hist = { range: 'ALL' };
+const histRangeLabel = () => ({ ALL: 'All changes', 30: 'Last 30 days', 90: 'Last 90 days' }[UI.hist.range]);
+function histAoa(p) {
+  const from = UI.hist.range === 'ALL' ? '' : addDays(S.today, -(+UI.hist.range));
+  return [['When', 'Who', 'What changed']].concat(S.db.activity.filter(a => a.projectId === p.id && a.at.slice(0, 10) >= from).sort((a, b) => b.at.localeCompare(a.at)).map(a => [a.at.replace('T', ' '), uname(a.userId), a.text]));
+}
+Object.assign(CHG, { 'hist-range': el => { UI.hist.range = el.value; } });
 function aoaPdf(title, sub, sections, landscape) {
   printHtml(title + ' — ' + S.today, '<h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · prepared by ' + esc(uname(S.me)) + (sub ? '<br>' + esc(sub) : '') + '</div>' +
     sections.map(([h, aoa]) => (h ? '<h2>' + esc(h) + '</h2>' : '') + repTable(aoa[0].map(c => esc(String(c))), aoa.slice(1).map(r => r.map(c => esc(c == null ? '' : String(c)).replace(/\n/g, '<br>'))), 'Nothing to show.')).join(''),
@@ -5435,6 +5535,8 @@ Object.assign(ACT, {
   'oil-exp-xlsx': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } XLSX.writeFile(oilWorkbook(x.list), 'FPS_OIL_' + exportLabel(x.scope, x.pid || el.dataset.id) + '_' + (el.dataset.ft === 'PHYSICAL' ? 'physical' : 'document') + '_' + S.today + '.xlsx'); toast(x.list.length + ' finding(s) exported.'); },
   'oil-exp-zip': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } exportZip(x.list, x.scope, el.dataset.id).then(() => toast(x.list.length + ' finding(s) exported with their photos.')); },
   'oil-exp-pdf': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } exportPdf(x.list, x.scope, el.dataset.id); },
+  'hist-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_history_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', [['Project history', histAoa(p), [17, 22, 100]]]); },
+  'hist-pdf': el => { const p = project(el.dataset.id); aoaPdf('Project history — ' + pLabelLong(p), histRangeLabel() + ' · ' + (histAoa(p).length - 1) + ' change(s), newest first.', [['', histAoa(p)]]); },
   'status-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_status_report_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', statusReportSheets(p)); },
   'cp-pf-xlsx': () => xlsxDownload('FPS_shared_projects_' + S.today + '.xlsx', [['Projects', cpReportSheet(cpReportRows()), [12, 12, 9, 12, 13, 13, 9, 13, 11, 11, 10, 10, 10]], ['About', [['FPS shared projects report'], ['Date', S.today], ['Prepared by', uname(S.me) + ' (' + user(S.me).org + ')'], ['Filters', cpFilterText()]], [14, 80]]]),
   'cp-pf-pdf': () => aoaPdf('Shared projects report', cpFilterText(), [['', cpReportSheet(cpReportRows())]], true),
@@ -5448,6 +5550,40 @@ Object.assign(ACT, {
   'st-bt-pdf': () => { const bt = curBt(); aoaPdf('Document index template — ' + bt.name + ' (v' + bt.version + ')', bt.desc || '', [['', btTplSheet(bt)]], true); },
   'ac-pdf': () => aoaPdf('Acceptance scenarios', 'FPS demo ' + S.db.meta.demoVersion + ' · ' + ACCEPTANCE.length + ' scenarios', [['', [['ID', 'Scenario and expected result', 'How to try in the demo', 'Status', 'Notes']].concat(ACCEPTANCE.map((c, i) => [acId(i), c[0].replace(/<[^>]+>/g, ''), c[2], '', '']))]], true)
 });
+function digestData(uid) {
+  const u = user(uid), in7 = addDays(S.today, 7), in14 = addDays(S.today, 14), secs = [];
+  const fRow = o => { const p = project(o.projectId); return ['#' + o.itemNo + ' · ' + pLabel(p) + ' · ' + o.findingType.toLowerCase(), o.finding.slice(0, 90), 'target ' + fmtDate(o.targetDate) + (oilTargetState(o) === 'PAST' ? ' · past target' : ''), '#/app/oil/' + o.id]; };
+  if (u.kind === 'COUNTERPARTY') {
+    const ps = S.db.projects.filter(p => isActiveProject(p) && cpSees(uid, p)), oil = S.db.oil.filter(o => isOpenOil(o) && ps.some(p => p.id === o.projectId));
+    secs.push(['Findings waiting for your answer', oil.filter(o => o.ballInCourt === 'COUNTERPARTY').map(fRow)]);
+    secs.push(['Past their target date', oil.filter(o => oilTargetState(o) === 'PAST').map(fRow)]);
+    secs.push(['Raised in the last 7 days', oil.filter(o => o.raisedDate >= addDays(S.today, -7)).map(fRow)]);
+  } else {
+    const ts = S.db.tasks.filter(t => t.assigneeId === uid && t.status === 'OPEN' && isActiveProject(project(t.projectId)));
+    const tRow = t => [t.name + ' · ' + pLabel(project(t.projectId)), '', 'due ' + fmtDate(t.dueDate), '#/app/task/' + t.id];
+    secs.push(['My overdue tasks', ts.filter(t => dueBucket(t) === 'Overdue').sort((a, b) => cmp(a.dueDate, b.dueDate)).map(tRow)]);
+    secs.push(['My tasks due in the next 7 days', ts.filter(t => t.dueDate && t.dueDate >= S.today && t.dueDate <= in7).sort((a, b) => cmp(a.dueDate, b.dueDate)).map(tRow)]);
+    const mine = o => { const p = project(o.projectId); return isActiveProject(p) && (o.ownerId === uid || p.docCoordId === uid); };
+    const oil = S.db.oil.filter(o => isOpenOil(o) && mine(o));
+    secs.push(['Findings waiting on our side (you own them or run the project)', oil.filter(o => o.ballInCourt === 'INTERNAL').map(fRow)]);
+    secs.push(['Findings past their target date', oil.filter(o => oilTargetState(o) === 'PAST').map(fRow)]);
+    const ps = S.db.projects.filter(p => isActiveProject(p) && (p.docCoordId === uid || p.physCoordId === uid || hasTaskOn(uid, p)));
+    secs.push(['Milestones in the next 14 days', ps.flatMap(p => projMilestones(p.id).filter(m => !m.completed && m.date && m.date <= in14).map(m => [m.name + ' · ' + pLabel(p), '', (m.date < S.today ? 'late · ' : '') + fmtDate(m.date), '#/app/project/' + p.id + '/milestones'])).sort((a, b) => cmp(a[2], b[2]))]);
+  }
+  return { user: u, sections: secs, unread: S.db.notifications.filter(n => n.userId === uid && !n.read).length };
+}
+function digestModal() {
+  const D = digestData(S.me), any = D.sections.some(s => s[1].length);
+  const mon = (() => { let d = S.today; while (new Date(d + 'T00:00:00').getDay() !== 1) d = addDays(d, 1); return d; })();
+  const body = '<div class="small faint mb">Preview of the e-mail FPS sends every Monday at 07:00 (next: ' + fmtDate(mon) + '). Sent only when one of the lists has something. Links open the item in FPS.</div>' +
+    '<div class="panel"><div class="pb"><div><b>To:</b> ' + esc(D.user.name) + ' · <b>Subject:</b> FPS weekly digest — ' + fmtDate(mon) + '</div><hr>' +
+    (any ? D.sections.filter(s => s[1].length).map(s => '<h4 class="mt">' + esc(s[0]) + ' <span class="badge">' + s[1].length + '</span></h4><ul class="small">' + s[1].slice(0, 8).map(r => '<li><a href="' + r[3] + '" data-act="digest-go" data-href="' + r[3] + '">' + esc(r[0]) + '</a>' + (r[1] ? ' — ' + esc(r[1]) : '') + ' <span class="faint">' + esc(r[2]) + '</span></li>').join('') + (s[1].length > 8 ? '<li class="faint">… ' + (s[1].length - 8) + ' more in FPS</li>' : '') + '</ul>').join('')
+      : '<div class="empty">Nothing this week — no e-mail would be sent.</div>') +
+    '<div class="small faint mt">You have ' + D.unread + ' unread notification(s) in FPS.</div></div></div>';
+  return modalShell('Weekly digest preview — ' + esc(D.user.name), body, '<button class="btn" data-act="close-modal">Close</button>', true);
+}
+Object.assign(MODALS, { digest: digestModal });
+Object.assign(ACT, { 'digest-open': () => { UI.modal = { kind: 'digest' }; renderModal(); }, 'digest-go': el => { closeModal(); location.hash = el.dataset.href; } });
 'use strict';
 UI.st = { bt: 'bt1', ptype: 'REDELIVERY', cl: 'clt1' };
 const SETTINGS_TABS = [['tasks', 'Task templates'], ['bible', 'Document index templates'], ['checklists', 'Checklists & reference lists'], ['users', 'Users'], ['database', 'Database']];
