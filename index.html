@@ -1131,6 +1131,7 @@ details.dd>summary::-webkit-details-marker{display:none}
 details.dd .ddm{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 8px 24px rgba(0,0,0,.15);padding:6px;display:flex;flex-direction:column;gap:2px;min-width:230px}
 details.dd .ddm .btn{justify-content:flex-start}
 details.dd .ddm .small{padding:4px 8px}
+details.dd.l .ddm{left:0;right:auto}
 
 </style>
 </head>
@@ -2193,7 +2194,7 @@ function cpStripHtml(p) { const open = projOil(p.id).filter(o => o.status === 'O
         '<div><span class="lbl">Findings</span><span><b class="num">' + open.length + '</b> open</span><span class="small">' + (mine ? '<span class="badge b-mag">' + mine + ' wait for your answer</span>' : '<span class="faint">nothing waits for you</span>') + '</span></div></div>'; }
 function cpPortfolio() {
   const u = me(), ps = S.db.projects.filter(p => cpSees(u.id, p) && prefsMatch(p)).sort((a, b) => (isActiveProject(b) - isActiveProject(a)) || cmp(a.plannedDelivery, b.plannedDelivery));
-  return '<div class="page"><div class="row mb"><h2 class="grow">Projects shared with ' + esc(u.org) + '</h2></div>' +
+  return '<div class="page"><div class="row mb"><h2 class="grow">Projects shared with ' + esc(u.org) + '</h2>' + exportMenu([['cp-pf-xlsx', 'Excel — one row per project'], ['cp-pf-pdf', 'PDF (print)']], 'The projects listed (' + ps.length + '): dates and findings.') + '</div>' +
     '<div class="small muted mb">The coordinators of these aircraft shared them with you. Open one for its summary, document index, checklists, OIL findings and shared files.</div>' +
     prefsBar() + prefsLists(ps, cpStripHtml, 'No project matches these filters.') + '</div>';
 }
@@ -2201,7 +2202,7 @@ function viewPortfolio() {
   if (isCp(S.me)) return cpPortfolio();
   const f = UI.pf, R = S.db.refs, rows = portfolioRows();
   return '<div class="page">' +
-    '<div class="row mb"><h2 class="grow">Project Portfolio</h2><details class="dd"><summary class="btn">Export ▾</summary><div class="ddm"><button class="btn ghost" data-act="pf-xlsx">Excel — one row per project</button><button class="btn ghost" data-act="pf-print">Print report (PDF)</button><div class="small faint">The projects as filtered now (' + rows.length + ').</div></div></details><button class="btn primary" data-act="new-project">+ Start project</button></div>' +
+    '<div class="row mb"><h2 class="grow">Project Portfolio</h2>' + exportMenu([['pf-xlsx', 'Excel — one row per project'], ['pf-print', 'PDF (print)']], 'The projects as filtered now (' + rows.length + ').') + '<button class="btn primary" data-act="new-project">+ Start project</button></div>' +
     '<div class="small muted mb">Aircraft that are in a project. Aircraft in operation are not listed here — they are information only, under ' + lnk('#/app/fleet', 'Fleet') + '. A closed project stays on its aircraft as read-only history (Status: Closed).</div>' +
     '<div class="filters">' +
       '<label class="f grow" style="min-width:220px"><span>Search (MSN, registration, lessor, coordinator…)</span><input class="in" data-f="pf.q" value="' + esc(f.q) + '" placeholder="e.g. 7831 or XX-FPA"></label>' +
@@ -2256,7 +2257,7 @@ function viewProject(pid, tab, x) {
 function pInfo(p) {
   const loc = S.db.refs.locations.find(l => l.code === p.location), tpl = byId(S.db.templates, p.templateId);
   const kv = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
-  return '<div class="row mb"><div class="grow small faint">One printable page for meetings: summary, milestones, tasks that need care, open findings and missing documents.</div><button class="btn" data-act="status-report" data-id="' + p.id + '" title="Print or save as PDF">Print status report</button></div>' +
+  return '<div class="row mb"><div class="grow small faint">One printable page for meetings: summary, milestones, tasks that need care, open findings and missing documents.</div>' + exportMenu([['status-report', 'PDF (print)', 'data-id="' + p.id + '"'], ['status-xlsx', 'Excel workbook', 'data-id="' + p.id + '"']], '', 'Status report') + '</div>' +
     '<div class="grid2"><div class="panel"><div class="ph"><h3 class="grow">Identity & classification</h3>' + (canEditProject(S.me, p) ? '<button class="btn sm" data-act="edit-project" data-id="' + p.id + '">Edit</button>' : '') + '</div><div class="pb"><dl class="kv">' +
     kv('Project Type', typeTag(p.type) + ' <span class="faint small">' + esc(PROJECT_TYPES[p.type].desc) + '</span>') + kv('MSN', '<b class="num">' + esc(p.msn) + '</b>') + kv('Registration', p.registration ? esc(p.registration) : '<span class="badge b-violet">To be confirmed</span>') +
     kv('Aircraft Type', esc(p.aircraftType)) + kv('Fleet', esc(p.fleet)) + kv('Lessor', esc(p.lessor)) + kv('AOC', esc(p.aoc)) + kv('Usage Category', esc(p.usage)) +
@@ -3209,6 +3210,7 @@ const CHG = {
 };
 function bind() {
   document.addEventListener('click', ev => {
+    document.querySelectorAll('details.dd[open]').forEach(d => { if (!d.contains(ev.target) || ev.target.closest('.ddm [data-act]')) d.removeAttribute('open'); });
     if (UI.nav.fly && !ev.target.closest('.fly,[data-act="nav-fly"]')) closeFly();
     const fl = ev.target.closest('.fly a.nav'); if (fl && fl.getAttribute('href') === location.hash) { ev.preventDefault(); closeFly(); return; }
     const el = ev.target.closest('[data-act]'); if (!el) return;
@@ -3510,6 +3512,10 @@ function planApply(changes, text) {
   acIds.forEach(id => { const p = acActiveProject(id); if (p) logAct(p.id, 'Sales / Redelivery plan — ' + text); });
   saveDb();
 }
+function planAoa() {
+  const head = ['Registration', 'MSN', 'Type', 'Project', 'Planned delivery'].concat(...POSITIONS.map(x => [x.short + ' planned S/N', x.short + ' owner', x.short + ' installed on']));
+  return [head].concat(planRows().map(r => [r.a.registration, r.a.msn, r.a.aircraftType, r.p.type, r.p.plannedDelivery].concat(...r.slots.map(s => [s.c ? s.c.sn : '', s.c ? s.c.owner : '', !s.c ? '' : s.spare ? 'Spare' : acName(s.inst)]))));
+}
 function canPlan(acId) { const p = acActiveProject(acId); return !!p && isPlanProject(p) && canEditProject(S.me, p); }
 UI.fl = { q: '', type: '', ops: '', proj: '', sort: 'registration', dir: 1 };
 const fleetBadge = s => '<span class="badge ' + ({ IN_OPERATION: 'b-green', LEFT_FLEET: '', NOT_IN_FLEET: 'b-violet' }[s] || '') + '">' + esc(FLEET_STATUS[s] || s) + '</span>';
@@ -3665,7 +3671,7 @@ function viewPlanning() {
       r.slots.map((s, i) => '<td class="' + (i === 0 || POSITIONS[i - 1].block !== s.x.block ? 'blk ' : '') + 'pcell"><button class="pbtn ' + (s.c ? '' : 'empty') + (s.warn ? ' warn' : '') + '" data-act="plan-slot" data-ac="' + r.a.id + '" data-pos="' + s.x.pos + '" title="' + (ed ? 'Plan / change' : 'View') + (s.warn ? ' — ' + esc(s.warn) : '') + '">' + (s.c ? '<b class="num">' + esc(s.c.sn) + '</b><span class="small faint">' + esc(s.c.owner) + '</span>' : (ed ? '+ plan' : '—')) + (s.warn ? '<span class="wtag">!</span>' : '') + '</button></td>' +
         '<td class="small icell">' + (!s.c ? '' : s.spare ? '<span class="badge b-violet">Spare</span>' : s.other ? '<span class="plan-else" title="Planned component is on another aircraft">' + esc(acName(s.inst)) + '</span><div class="faint">' + esc(posInfo(s.c.installedOn.position).short) + '</div>' : '<span class="ok">✓ this aircraft</span>') + '</td>').join('') + '</tr>';
   }).join('');
-  return '<div class="page"><div class="row mb"><h2 class="grow">Sales & Redelivery planning</h2><button class="btn" data-act="plan-csv">Export CSV</button></div>' +
+  return '<div class="page"><div class="row mb"><h2 class="grow">Sales & Redelivery planning</h2>' + exportMenu([['plan-xlsx', 'Excel'], ['plan-pdf', 'PDF (print)'], ['plan-csv', 'CSV']]) + '</div>' +
     '<div class="note">This is a <b>plan</b>: which engine, APU and landing gear each aircraft should leave with. Changing the plan never moves a component — the actual position comes from the operator’s M&E system and is shown next to each slot (<span class="plan-else">orange</span> = on another aircraft, <span class="badge b-violet">Spare</span> = in stores). Coordinators of the project edit its plan.</div>' +
     '<div class="kpis mb"><div class="kpi"><div class="v">' + rows.length + '</div><div class="l">Aircraft in plan</div></div><div class="kpi ' + (empty ? 'amber' : '') + '"><div class="v">' + empty + '</div><div class="l">Empty slots</div></div><div class="kpi ' + (other ? 'amber' : '') + '"><div class="v">' + other + '</div><div class="l">Planned component on another aircraft</div></div><div class="kpi"><div class="v">' + spare + '</div><div class="l">Planned from stores</div></div><div class="kpi ' + (warn ? 'red' : '') + '"><div class="v">' + warn + '</div><div class="l">Ownership warnings</div></div></div>' +
     '<div class="filters"><label class="f grow"><span>Search (registration, MSN, S/N)</span><input class="in" data-f="pl.q" value="' + esc(f.q) + '"></label>' + fsel('pl.ptype', 'Project Type', opts([['SALES', 'SALES'], ['REDELIVERY', 'REDELIVERY']], f.ptype, 'Both')) + '</div>' +
@@ -3733,11 +3739,7 @@ Object.assign(ACT, {
     else { const ch = []; if (from) ch.push([from.acId, from.pos, '']); ch.push([st.acId, st.pos, c.id]); planApply(ch, 'S/N ' + c.sn + (from ? ' moved from ' + acName(aircraft(from.acId)) + ' · ' + posInfo(from.pos).short : '') + ' planned for ' + here + (occ ? ' (S/N ' + occ.sn + ' left the plan)' : '') + '.'); }
     UI.modal = null; UI.plan = null; toast('Plan updated. Actual positions are unchanged.'); render();
   },
-  'plan-csv': () => {
-    const head = ['Registration', 'MSN', 'Type', 'Project', 'Planned delivery'].concat(...POSITIONS.map(x => [x.short + ' planned S/N', x.short + ' owner', x.short + ' installed on']));
-    const rows = planRows().map(r => [r.a.registration, r.a.msn, r.a.aircraftType, r.p.type, r.p.plannedDelivery].concat(...r.slots.map(s => [s.c ? s.c.sn : '', s.c ? s.c.owner : '', !s.c ? '' : s.spare ? 'Spare' : acName(s.inst)])));
-    downloadText('FPS_sales_redelivery_plan_' + S.today + '.csv', [head].concat(rows).map(r => r.map(csvQ).join(';')).join('\r\n'));
-  }
+  'plan-csv': () => { downloadText('FPS_sales_redelivery_plan_' + S.today + '.csv', planAoa().map(r => r.map(csvQ).join(';')).join('\r\n')); }
 });
 Object.assign(VIEWS, { fleet: viewFleet, components: viewComponents, planning: viewPlanning });
 Object.assign(MODALS, { ac: m => acModal(m.id), cmp: m => cmpModal(m.id), synclog: syncLogModal, plan: planModal });
@@ -3842,7 +3844,7 @@ function viewMatrix() {
     '<div class="tm un"><span class="ini">—</span><span class="grow">Unassigned</span><span class="num">' + unassigned + '</span><span class="wl"></span></div>' +
     '<div class="small faint mt">Right column: Workload score today (100 = full). It helps you pick someone with capacity.</div></div></div>';
   const quickBar = f.quick ? '<div class="quickbar">Quick assign: <b>' + esc(uname(f.quick)) + '</b> — click cells to assign. Each assignment can be undone with Ctrl+Z. <button class="btn sm" data-act="mx-quick" data-id="' + f.quick + '">Stop (Esc)</button></div>' : '';
-  return '<div class="page wide"><div class="row mb"><h2 class="grow">Task Distribution</h2><button class="btn" data-act="mx-csv">Export CSV</button></div>' +
+  return '<div class="page wide"><div class="row mb"><h2 class="grow">Task Distribution</h2>' + exportMenu([['mx-xlsx', 'Excel'], ['mx-pdf', 'PDF (print)'], ['mx-csv', 'CSV']], 'The matrix of the project type shown.') + '</div>' +
     '<div class="filters">' + fsel('mx.type', 'Project Type (rows = its template tasks)', opts(TYPE_KEYS.map(k => [k, PROJECT_TYPES[k].label]), f.type)) + fsel('mx.st', 'Projects', opts([['ACTIVE', 'Active'], ['ALL', 'Active + completed']], f.st)) +
       '<div class="small faint grow">Keys: arrows / Tab / Home / End move · Enter or double-click opens the task · Del unassigns · Space completes / reopens · double-click a coordinator to change it</div></div>' +
     quickBar +
@@ -3855,6 +3857,10 @@ function coordCell(p, k) {
   return '<span class="coord" data-dbl="mx-coord-edit" data-pid="' + p.id + '" data-k="' + k + '" title="Double-click to change' + (canEditProject(S.me, p) ? '' : ' (coordinators of this project only)') + '">' + esc(uname(p[k]).split(' ')[0]) + ' <b>' + initials(p[k]) + '</b></span>';
 }
 function mxSetCursor(r, c) { UI.mx.r = r; UI.mx.c = c; }
+function mxAoa() {
+  const M = mxModel(), head = ['Task', 'Weight'].concat(M.cols.map(p => pLabel(p) + ' (MSN ' + p.msn + ')'));
+  return [head].concat(M.rows.map((r, ri) => [r.name, r.weight].concat(M.cols.map((p, ci) => { const t = M.cell(ri, ci); return !t ? '' : (t.assigneeId ? uname(t.assigneeId) : 'Unassigned') + (t.status === 'COMPLETED' ? ' ✓' : ''); }))));
+}
 function mxAct(kind) {
   const M = mxModel(), t = M.cell(UI.mx.r, UI.mx.c); if (!t) return;
   if (kind === 'open') { UI.modal = { kind: 'task', id: t.id }; renderModal(); return; }
@@ -4000,11 +4006,7 @@ Object.assign(ACT, {
   },
   'mx-quick': el => { UI.mx.quick = UI.mx.quick === el.dataset.id ? '' : el.dataset.id; render(); if (UI.mx.quick) toast('Quick assign on: ' + uname(UI.mx.quick) + '. Click cells. Esc to stop.'); },
   'mx-tsort': () => { UI.mx.tsort = UI.mx.tsort === 'count' ? 'name' : 'count'; render(); },
-  'mx-csv': () => {
-    const M = mxModel(); const head = ['Task', 'Weight'].concat(M.cols.map(p => pLabel(p) + ' (MSN ' + p.msn + ')'));
-    const rows = M.rows.map((r, ri) => [r.name, r.weight].concat(M.cols.map((p, ci) => { const t = M.cell(ri, ci); return !t ? '' : (t.assigneeId ? uname(t.assigneeId) : 'Unassigned') + (t.status === 'COMPLETED' ? ' ✓' : ''); })));
-    downloadText('FPS_task_distribution_' + UI.mx.type + '_' + S.today + '.csv', [head].concat(rows).map(r => r.map(csvQ).join(';')).join('\r\n'));
-  },
+  'mx-csv': () => { downloadText('FPS_task_distribution_' + UI.mx.type + '_' + S.today + '.csv', mxAoa().map(r => r.map(csvQ).join(';')).join('\r\n')); },
   'cl-mark': el => { const { cl, row, p } = clRow(el), col = cl.cols.find(c => c.id === el.dataset.col); if (!canMarkCol(S.me, cl, col)) { toast(isCp(S.me) ? 'You mark only in your own column.' : cpCol(col) && cl.cpVisible ? 'The counterparty fills in this column.' : 'Only coordinators and users with a task on ' + pLabel(p) + ' can fill in its checklists.', true); return; } const m = row.marks[el.dataset.col] || '−'; row.marks[el.dataset.col] = MARKS[(MARKS.indexOf(m) + 1) % MARKS.length]; saveDb(); render(); },
   'cl-create': el => {
     const p = project(el.dataset.pid); if (!clGuard(p)) return;
@@ -5049,7 +5051,7 @@ function docImportPlan(p, rows) {
 }
 function docXlsxButtons(p) {
   const imp = !isCp(S.me) && isActiveProject(p) && projDocs(p.id).some(d => canEditDoc(S.me, d));
-  return '<button class="btn" data-act="doc-xlsx-out" data-pid="' + p.id + '" title="The whole index of ' + esc(pLabel(p)) + ' as an Excel file">Export Excel</button>' +
+  return exportMenu([['doc-xlsx-out', 'Excel', 'data-pid="' + p.id + '"'], ['doc-pdf', 'PDF (print)', 'data-pid="' + p.id + '"']], 'The whole index of ' + esc(pLabel(p)) + '.') +
     (imp ? '<label class="btn" title="Read Status and Shared back from an exported file">Import Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="doc-xlsx-in" data-pid="' + p.id + '"></label>' : '');
 }
 function clCols(cl) { const cp = isCp(S.me); return cp ? cl.cols.filter(c => cpCol(c)) : cl.cols; }
@@ -5097,7 +5099,7 @@ function clImportPlan(cl, rows) {
 }
 function clXlsxButtons(cl, p) {
   const cp = isCp(S.me), imp = cp ? (cl.cpVisible && cpSees(S.me, p) && isActiveProject(p)) : canEditChecklist(S.me, p);
-  return '<button class="btn sm" data-act="cl-xlsx-out" data-cl="' + cl.id + '">Export Excel</button>' +
+  return exportMenu([['cl-xlsx-out', 'Excel', 'data-cl="' + cl.id + '"'], ['cl-pdf', 'PDF (print)', 'data-cl="' + cl.id + '"']], '', '', true) +
     (imp ? '<label class="btn sm" title="Read marks and notes back from an exported file">Import Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="cl-xlsx-in" data-cl="' + cl.id + '"></label>' : '');
 }
 function clTplSheet(t) { let sec = ''; const out = [['Section', 'Item']]; t.rows.forEach(r => { if (r.type === 'head') sec = r.text; else out.push([sec, r.text]); }); return out; }
@@ -5370,6 +5372,54 @@ Object.assign(ACT, {
       ['About', [['FPS portfolio status report'], ['Date', S.today], ['Prepared by', uname(S.me)], ['Filters', pfFilterText()], ['Projects', rows.length]], [14, 90]]]); },
   'pf-print': () => printHtml('Portfolio status report — ' + S.today, pfReportHtml(portfolioRows().map(pfReportRow)), '@page{size:A4 landscape;margin:10mm}body{margin:8mm}')
 });
+function exportMenu(items, note, label, small, left) {
+  return '<details class="dd' + (left ? ' l' : '') + '"><summary class="btn' + (small ? ' sm' : '') + '">' + (label || 'Export') + ' ▾</summary><div class="ddm">' +
+    items.map(it => '<button class="btn ghost" data-act="' + it[0] + '" ' + (it[2] || '') + '>' + it[1] + '</button>').join('') +
+    (note ? '<div class="small faint">' + note + '</div>' : '') + '</div></details>';
+}
+function aoaPdf(title, sub, sections, landscape) {
+  printHtml(title + ' — ' + S.today, '<h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · prepared by ' + esc(uname(S.me)) + (sub ? '<br>' + esc(sub) : '') + '</div>' +
+    sections.map(([h, aoa]) => (h ? '<h2>' + esc(h) + '</h2>' : '') + repTable(aoa[0].map(c => esc(String(c))), aoa.slice(1).map(r => r.map(c => esc(c == null ? '' : String(c)).replace(/\n/g, '<br>'))), 'Nothing to show.')).join(''),
+    landscape ? '@page{size:A4 landscape;margin:10mm}body{margin:8mm}' : '');
+}
+function statusReportSheets(p) {
+  const g = projProgress(p.id), loc = S.db.refs.locations.find(l => l.code === p.location), ts = projTasks(p.id).filter(t => t.status === 'OPEN'), in14 = addDays(S.today, 14);
+  const lists = [['Overdue', ts.filter(t => dueBucket(t) === 'Overdue')], ['Due in 14 days', ts.filter(t => t.dueDate && t.dueDate >= S.today && t.dueDate <= in14)], ['Unassigned', ts.filter(t => !t.assigneeId)]];
+  const oil = projOil(p.id).filter(o => o.status === 'OPEN' || o.status === 'PENDING').sort((a, b) => cmp(a.findingType, b.findingType) || a.itemNo - b.itemNo);
+  const missing = projDocs(p.id).filter(x => x.st === 'MISSING');
+  const msState2 = m => m.completed ? 'Reached ' + m.completedDate : !m.date ? 'No date' : msState(m) === 'late' ? 'Late' : msState(m) === 'soon' ? 'Within 14 days' : 'Planned';
+  return [
+    ['Summary', [['Field', 'Value'], ['Project', pLabelLong(p)], ['Type', PROJECT_TYPES[p.type].label], ['Status', p.status], ['Aircraft type', p.aircraftType], ['Lessor', p.lessor], ['Counterparty', p.counterparty || PROJECT_TYPES[p.type].counterparty],
+      ['Location', loc ? loc.code + ' · ' + loc.name : 'not matched'], ['Document Coordinator', uname(p.docCoordId)], ['Physical Coordinator', uname(p.physCoordId)], ['Planned Delivery', p.plannedDelivery], ['Technical Acceptance', p.techAcceptance || ''],
+      ['Tasks done / total', g.tasksDone + ' / ' + g.tasks], ['Weight done %', g.weightPct], ['Milestones reached / total', g.msDone + ' / ' + g.ms], ['Open findings', oil.length], ['Missing documents', missing.length], ['Report date', S.today], ['Prepared by', uname(S.me)]], [26, 60]],
+    ['Milestones', [['Milestone', 'Date', 'State']].concat(projMilestones(p.id).map(m => [m.name, m.date || '', msState2(m)])), [36, 12, 18]],
+    ['Tasks', [['List', 'Task', 'Type', 'Due', 'Assigned user', 'Weight']].concat(...lists.map(([n, l]) => l.sort((a, b) => cmp(a.dueDate, b.dueDate)).map(t => [n, t.name, t.type, t.dueDate || '', t.assigneeId ? uname(t.assigneeId) : 'Unassigned', t.weight]))), [16, 40, 11, 12, 20, 8]],
+    ['Findings', [['Item No', 'Type', 'Category', 'Reference', 'Finding', 'Status', 'Ball in court', 'Owner', 'Target']].concat(oil.map(o => [o.itemNo, o.findingType, o.category, o.reference, o.finding, o.status, o.ballInCourt === 'INTERNAL' ? 'Our action' : 'Counterparty', uname(o.ownerId), o.targetDate || ''])), [9, 11, 18, 24, 60, 10, 14, 18, 12]],
+    ['Missing documents', [['Code', 'Section', 'Description', 'Responsible']].concat(missing.map(x => [docCodeLabel(x.code), secLabel(secOf(p, x.sec) || { key: x.sec, title: '' }), x.text, uname(docResp(x)) || ''])), [14, 30, 70, 20]]];
+}
+function cpReportRows() { return S.db.projects.filter(p => cpSees(S.me, p) && prefsMatch(p)).sort((a, b) => (isActiveProject(b) - isActiveProject(a)) || cmp(a.plannedDelivery, b.plannedDelivery)); }
+function cpReportSheet(ps) {
+  return [['Type', 'Registration', 'MSN', 'Aircraft type', 'Status', 'Planned Delivery', 'Days to delivery', 'Technical Acceptance', 'Open findings — Document', 'Open findings — Physical', 'Waiting on you', 'Waiting on us', 'Closed findings']]
+    .concat(ps.map(p => { const all = projOil(p.id), open = all.filter(o => o.status === 'OPEN' || o.status === 'PENDING');
+      return [PROJECT_TYPES[p.type].label, p.registration || '', p.msn, p.aircraftType, p.status, p.plannedDelivery, isActiveProject(p) ? diffDays(p.plannedDelivery, S.today) : '', p.techAcceptance || '',
+        open.filter(o => o.findingType === 'DOCUMENT').length, open.filter(o => o.findingType === 'PHYSICAL').length, open.filter(o => o.ballInCourt === 'COUNTERPARTY').length, open.filter(o => o.ballInCourt === 'INTERNAL').length,
+        all.filter(o => o.status === 'CLOSED' || o.status === 'EXCEPTION').length]; }));
+}
+const cpFilterText = () => { const f = UI.pf, out = ['Projects shared with ' + user(S.me).org]; if (f.favOnly) out.push('my favourites only'); if (f.tags && f.tags.length) out.push('my tags: ' + f.tags.join(', ')); if (f.ours) out.push('waiting on you'); return out.join(' · '); };
+Object.assign(ACT, {
+  'status-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_status_report_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', statusReportSheets(p)); },
+  'cp-pf-xlsx': () => xlsxDownload('FPS_shared_projects_' + S.today + '.xlsx', [['Projects', cpReportSheet(cpReportRows()), [12, 12, 9, 12, 13, 13, 9, 13, 11, 11, 10, 10, 10]], ['About', [['FPS shared projects report'], ['Date', S.today], ['Prepared by', uname(S.me) + ' (' + user(S.me).org + ')'], ['Filters', cpFilterText()]], [14, 80]]]),
+  'cp-pf-pdf': () => aoaPdf('Shared projects report', cpFilterText(), [['', cpReportSheet(cpReportRows())]], true),
+  'doc-pdf': el => { const p = project(el.dataset.pid); aoaPdf('Document index — ' + pLabelLong(p), p.bibleName || '', [['', docSheet(p)]], !isCp(S.me)); },
+  'cl-pdf': el => { const cl = checklist(el.dataset.cl), p = project(cl.projectId), aoa = clSheet(cl).map(r => r.slice(1)); aoaPdf('Checklist — ' + cl.name, pLabelLong(p) + ' · ' + cl.findingType, [['', aoa]], aoa[0].length > 5); },
+  'plan-xlsx': () => xlsxDownload('FPS_sales_redelivery_plan_' + S.today + '.xlsx', [['Plan', planAoa(), [12, 9, 12, 12, 13].concat(POSITIONS.map(() => [16, 18, 16]).flat())]]),
+  'plan-pdf': () => aoaPdf('Sales & Redelivery plan', 'Planned components per aircraft; actual positions come from the operator’s M&E data.', [['', planAoa()]], true),
+  'mx-xlsx': () => xlsxDownload('FPS_task_distribution_' + UI.mx.type + '_' + S.today + '.xlsx', [['Matrix', mxAoa(), [40, 8].concat(mxModel().cols.map(() => 18))]]),
+  'mx-pdf': () => aoaPdf('Task Distribution — ' + PROJECT_TYPES[UI.mx.type].label, 'Assigned user per task and project (✓ completed).', [['', mxAoa()]], true),
+  'st-cl-pdf': () => { const t = curCl(); aoaPdf('Checklist template — ' + t.name, t.findingType + ' · mark columns: ' + t.cols.map(c => c.name).join(', '), [['', clTplSheet(t)]]); },
+  'st-bt-pdf': () => { const bt = curBt(); aoaPdf('Document index template — ' + bt.name + ' (v' + bt.version + ')', bt.desc || '', [['', btTplSheet(bt)]], true); },
+  'ac-pdf': () => aoaPdf('Acceptance scenarios', 'FPS demo ' + S.db.meta.demoVersion + ' · ' + ACCEPTANCE.length + ' scenarios', [['', [['ID', 'Scenario and expected result', 'How to try in the demo', 'Status', 'Notes']].concat(ACCEPTANCE.map((c, i) => [acId(i), c[0].replace(/<[^>]+>/g, ''), c[2], '', '']))]], true)
+});
 'use strict';
 UI.st = { bt: 'bt1', ptype: 'REDELIVERY', cl: 'clt1' };
 const SETTINGS_TABS = [['tasks', 'Task templates'], ['bible', 'Document index templates'], ['checklists', 'Checklists & reference lists'], ['users', 'Users'], ['database', 'Database']];
@@ -5394,7 +5444,7 @@ function stBible() {
   const list = '<div class="panel"><div class="ph"><h3 class="grow">Templates</h3></div><div class="pb col" style="gap:4px">' +
     T.map(t => '<button class="btn ' + (t.id === bt.id ? 'primary' : 'ghost') + '" style="justify-content:space-between;text-align:left" data-act="st-bt" data-id="' + t.id + '"><span>' + esc(t.name) + '</span><span class="small num">v' + t.version + ' · ' + t.sections.reduce((s, x) => s + x.items.length, 0) + ' items</span></button>').join('') +
     '<div class="row mt"><button class="btn sm" data-act="st-bt-copy">Copy “' + esc(bt.name) + '”</button>' + (T.length > 1 ? '<button class="btn sm danger" data-act="st-bt-del">Delete</button>' : '') + '</div>' +
-    '<div class="row wrap mt"><button class="btn sm" data-act="st-bt-xlsx-out" title="Sections, codes, descriptions and the task link per project type">Export Excel</button><label class="btn sm" title="A new template from an Excel file (Section, Section title, Per engine, Code, Description, Task — type)">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-bt-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace “' + esc(bt.name) + '” with the file; aircraft already started keep their copy">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-bt-xlsx-in" data-mode="replace"></label></div>' +
+    '<div class="row wrap mt">' + exportMenu([['st-bt-xlsx-out', 'Excel'], ['st-bt-pdf', 'PDF (print)']], 'Sections, codes, descriptions and the task link per project type.', '', true, true) + '<label class="btn sm" title="A new template from an Excel file (Section, Section title, Per engine, Code, Description, Task — type)">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-bt-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace “' + esc(bt.name) + '” with the file; aircraft already started keep their copy">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-bt-xlsx-in" data-mode="replace"></label></div>' +
     '<div class="small faint mt">Coordinators choose a template when a project starts. A change here reaches only aircraft that start a project afterwards; every aircraft keeps its own copy, and coordinators add or remove items on it.</div></div></div>';
   const head = '<div class="panel mb"><div class="pb"><div class="row wrap"><label class="f grow"><span>Template name</span><input class="in" id="st-bt-name" value="' + esc(bt.name) + '" data-enter="st-bt-rename"></label><button class="btn" data-act="st-bt-rename">Rename</button>' +
     '<span class="badge" id="st-bt-ver">v' + bt.version + '</span><span class="small faint">Used by ' + btUse(bt).length + ' aircraft</span></div>' +
@@ -5424,7 +5474,7 @@ function stChecklists() {
     T.map(x => '<button class="btn ' + (x.id === t.id ? 'primary' : 'ghost') + '" style="justify-content:space-between;text-align:left" data-act="st-cl" data-id="' + x.id + '"><span>' + esc(x.name) + '</span><span class="small">' + x.findingType.toLowerCase() + '</span></button>').join('') +
     '<div class="row mt"><input class="in grow" id="st-cl-newname" placeholder="New template name — Enter" data-enter="st-cl-new"><button class="btn sm" data-act="st-cl-new">New</button></div>' +
     '<div class="row mt"><button class="btn sm" data-act="st-cl-copy">Copy</button>' + (T.length > 1 ? '<button class="btn sm danger" data-act="st-cl-del">Delete</button>' : '') + '</div>' +
-    '<div class="row wrap mt"><button class="btn sm" data-act="st-cl-xlsx-out" title="Section + Item of “' + esc(t.name) + '”">Export Excel</button><label class="btn sm" title="A new template from an Excel file with the columns Section and Item">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace the rows of “' + esc(t.name) + '” with the file">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="replace"></label></div>' +
+    '<div class="row wrap mt">' + exportMenu([['st-cl-xlsx-out', 'Excel'], ['st-cl-pdf', 'PDF (print)']], 'Section + Item of “' + esc(t.name) + '”.', '', true, true) + '<label class="btn sm" title="A new template from an Excel file with the columns Section and Item">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace the rows of “' + esc(t.name) + '” with the file">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="replace"></label></div>' +
     '<div class="small faint mt">Users start a checklist from one of these, from a blank list or from an Excel file (Section + Item). Checklists already made keep their own rows.</div></div></div>';
   const ed = '<div class="panel"><div class="pb"><div class="row wrap"><label class="f grow"><span>Name</span><input class="in" data-act-change="st-cl-name" value="' + esc(t.name) + '"></label>' +
     '<label class="f"><span>Findings raised from it</span><select class="in" data-act-change="st-cl-ft">' + opts(['DOCUMENT', 'PHYSICAL'], t.findingType) + '</select></label></div>' +
