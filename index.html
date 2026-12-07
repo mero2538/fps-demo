@@ -4677,7 +4677,7 @@ const normH = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g
 const OIL_ALIAS = { itemno: 'itemNo', item: 'itemNo', no: 'itemNo', findingtype: 'findingType', type: 'findingType', category: 'category', reference: 'reference', ref: 'reference', partno: 'partNo', pn: 'partNo', serialno: 'serialNo', sn: 'serialNo', zone: 'zone',
   finding: 'finding', response: 'response', responseremark: 'response', remark: 'response', status: 'status', findingstatus: 'status', counterpartystatus: 'counterpartyStatus', cpstatus: 'counterpartyStatus',
   ballincourt: 'ballInCourt', ball: 'ballInCourt', targetdate: 'targetDate', target: 'targetDate', targetclosedate: 'targetDate', raisedby: 'raisedBy', owner: 'ownerId', ownerourside: 'ownerId', exceptionnote: 'exceptionNote' };
-const OIL_IGNORED = ['aircraft', 'document', 'photos', 'project', 'msn'];
+const OIL_IGNORED = ['aircraft', 'document', 'photos', 'project', 'msn', 'conversation'];
 function cellDate(v) {
   if (v == null || v === '') return '';
   if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? iso(new Date(d.y, d.m - 1, d.d)) : null; }
@@ -4879,14 +4879,18 @@ function makeZip(files) {
 }
 function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 function exportLabel(scope, pid) { return scope === 'aircraft' ? pLabel(project(pid)).replace(/[^A-Za-z0-9-]/g, '') : scope; }
+const oilConvAuthor = c => c.userId ? uname(c.userId) + (isCp(c.userId) ? ' (' + user(c.userId).org + ')' : '') : 'Counterparty';
+const oilConv = o => S.db.comments.filter(c => c.entity === 'oil' && c.entityId === o.id).sort((a, b) => a.at.localeCompare(b.at));
+const oilConvMsg = c => c.userId ? c.text : c.text.replace(/^\[Counterparty\]\s*/, '');
+function oilConvText(o) { const t = oilConv(o).map(c => c.at.replace('T', ' ') + ' · ' + oilConvAuthor(c) + ': ' + oilConvMsg(c)).join('\n'); return t.length > 32000 ? t.slice(0, 31990) + ' …' : t; }
 async function exportZip(list, scope, pid) {
-  const rows = [OIL_COLS.map(c => c[0]).concat(OIL_EXPORT_EXTRA)], files = [];
+  const conv = UI.exp.conv !== false, rows = [OIL_COLS.map(c => c[0]).concat(OIL_EXPORT_EXTRA).concat(conv ? ['Conversation'] : [])], files = [];
   list.forEach((o, i) => {
     const rowNo = i + 2, ph = (o.photos || []).map(x => rowNo + '-' + x.name);
-    rows.push(oilRowValues(o).concat([pLabelLong(project(o.projectId)), o.docCode ? docCodeLabel(o.docCode) : '', ph.join(', ')]));
+    rows.push(oilRowValues(o).concat([pLabelLong(project(o.projectId)), o.docCode ? docCodeLabel(o.docCode) : '', ph.join(', ')]).concat(conv ? [oilConvText(o)] : []));
   });
   const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = rows[0].map(h => ({ wch: h === 'Finding' || h === 'Response' ? 50 : Math.max(12, h.length + 2) }));
+  ws['!cols'] = rows[0].map(h => ({ wch: h === 'Conversation' ? 80 : h === 'Finding' || h === 'Response' ? 50 : Math.max(12, h.length + 2) }));
   XLSX.utils.book_append_sheet(wb, ws, 'OIL');
   const base = 'FPS_OIL_' + exportLabel(scope, pid) + '_' + S.today;
   files.push({ name: base + '.xlsx', data: new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })) });
@@ -4897,13 +4901,13 @@ async function exportZip(list, scope, pid) {
 function exportPdf(list, scope, pid) {
   const title = 'OIL report — ' + (scope === 'aircraft' ? pLabelLong(project(pid)) : scope === 'ticked' ? 'ticked findings' : 'filtered list');
   const byP = {}; list.forEach(o => { (byP[o.projectId] = byP[o.projectId] || []).push(o); });
-  const css = 'body{font:11px/1.4 "Segoe UI",Arial,sans-serif;color:#1B2A33;margin:18mm 14mm}h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #1B2A33}.m{color:#6E7C84}.f{border:1px solid #CBD3D6;padding:8px 10px;margin:0 0 8px;page-break-inside:avoid}.h{display:flex;gap:10px;font-weight:600}.h span{font-weight:400}dl{display:grid;grid-template-columns:120px 1fr;gap:2px 8px;margin:6px 0}dt{color:#6E7C84}dd{margin:0}.ph{display:flex;gap:8px;flex-wrap:wrap}.ph figure{margin:0;border:1px solid #E2E7E9;padding:4px;width:130px}.ph pre{font:9px/1.15 Consolas,monospace;margin:0}.ph figcaption{font-size:9px;color:#6E7C84;word-break:break-all}.b{border:1px solid #999;border-radius:8px;padding:0 6px;font-size:10px}';
+  const css = '.cv{margin-top:6px;padding-top:4px;border-top:1px dashed #CBD3D6}.cv div{margin-top:2px}body{font:11px/1.4 "Segoe UI",Arial,sans-serif;color:#1B2A33;margin:18mm 14mm}h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #1B2A33}.m{color:#6E7C84}.f{border:1px solid #CBD3D6;padding:8px 10px;margin:0 0 8px;page-break-inside:avoid}.h{display:flex;gap:10px;font-weight:600}.h span{font-weight:400}dl{display:grid;grid-template-columns:120px 1fr;gap:2px 8px;margin:6px 0}dt{color:#6E7C84}dd{margin:0}.ph{display:flex;gap:8px;flex-wrap:wrap}.ph figure{margin:0;border:1px solid #E2E7E9;padding:4px;width:130px}.ph pre{font:9px/1.15 Consolas,monospace;margin:0}.ph figcaption{font-size:9px;color:#6E7C84;word-break:break-all}.b{border:1px solid #999;border-radius:8px;padding:0 6px;font-size:10px}';
   const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body><h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · ' + list.length + ' finding(s) · printed by ' + esc(uname(S.me)) + '</div>' +
     Object.keys(byP).map(k => { const p = project(k), os = byP[k];
       return '<h2>' + esc(pLabelLong(p)) + ' · ' + esc(PROJECT_TYPES[p.type].label) + ' <span class="m">' + os.filter(isOpenOil).length + ' open of ' + os.length + '</span></h2>' + os.map(o => '<div class="f"><div class="h">#' + o.itemNo + ' <span class="b">' + o.status + '</span><span>' + esc(o.findingType + ' · ' + o.category) + '</span><span class="m">' + (o.ballInCourt === 'COUNTERPARTY' ? 'ball: counterparty' : o.ballInCourt === 'INTERNAL' ? 'ball: our side' : '') + '</span></div>' +
         '<dl><dt>Reference</dt><dd>' + esc(o.reference) + (o.partNo ? ' · P/N ' + esc(o.partNo) : '') + (o.serialNo ? ' · S/N ' + esc(o.serialNo) : '') + (o.zone ? ' · Zone ' + esc(o.zone) : '') + '</dd>' + (o.docCode ? '<dt>Document</dt><dd>' + esc(nodeName(p, o.docCode)) + '</dd>' : '') + '<dt>Finding</dt><dd>' + esc(o.finding) + '</dd><dt>Response</dt><dd>' + (esc(o.response) || '—') + '</dd>' +
         '<dt>Counterparty status</dt><dd>' + esc(o.counterpartyStatus || 'OPEN') + '</dd><dt>Owner · target</dt><dd>' + esc(uname(o.ownerId)) + ' · ' + fmtDate(o.targetDate) + '</dd>' + (o.exceptionNote ? '<dt>Exception</dt><dd>' + esc(o.exceptionNote) + '</dd>' : '') + '</dl>' +
-        ((o.photos || []).length ? '<div class="ph">' + o.photos.map(x => '<figure><pre>' + esc(photoArtText(x.art != null ? x.art : photoArt(x.name))) + '</pre><figcaption>' + esc(x.name) + '</figcaption></figure>').join('') + '</div>' : '') + '</div>').join(''); }).join('') + '</body></html>';
+        ((o.photos || []).length ? '<div class="ph">' + o.photos.map(x => '<figure><pre>' + esc(photoArtText(x.art != null ? x.art : photoArt(x.name))) + '</pre><figcaption>' + esc(x.name) + '</figcaption></figure>').join('') + '</div>' : '') + (UI.exp.conv !== false && oilConv(o).length ? '<div class="cv"><b>Conversation</b>' + oilConv(o).map(c => '<div><span class="m">' + esc(c.at.replace('T', ' ')) + ' · ' + esc(oilConvAuthor(c)) + '</span> ' + esc(oilConvMsg(c)) + '</div>').join('') + '</div>' : '') + '</div>').join(''); }).join('') + '</body></html>';
   const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
   const d = fr.contentWindow.document; d.open(); d.write(html); d.close();
   setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 250);
@@ -4921,11 +4925,12 @@ function oilExportModal() {
     '</div><div class="col"><h4>How</h4>' +
       radio('fmt', 'zip', 'ZIP — Excel + photos folder', '<div class="small faint" style="margin-left:22px">Photos are named &lt;row&gt;-&lt;name&gt;, so the package can be imported again.</div>') +
       radio('fmt', 'pdf', 'PDF report', '<div class="small faint" style="margin-left:22px">Opens the print dialog — choose “Save as PDF”.</div>') +
-    '</div></div><div class="note mt">' + list.length + ' finding(s) with ' + photos + ' photo(s) will be exported.</div>';
+    '</div></div><label class="switch mt"><input type="checkbox" data-act-change="exp-conv"' + (w.conv !== false ? ' checked' : '') + '><span>Include conversation (Excel: one column; PDF: under each finding). An import ignores it.</span></label>' +
+    '<div class="note mt">' + list.length + ' finding(s) with ' + photos + ' photo(s) will be exported.</div>';
   return modalShell('Export findings', body, '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="exp-go"' + (list.length ? '' : ' disabled') + '>Download</button>');
 }
 UI.imp = { step: 'pick', pid: '', file: '', plan: null, photos: [], skip: {}, result: null };
-UI.exp = { scope: 'filtered', fmt: 'zip', pid: '' };
+UI.exp = { scope: 'filtered', fmt: 'zip', pid: '', conv: true };
 function refreshPhotos(el, o) { const box = el.closest('.photos'); if (box) box.outerHTML = oilPhotosHtml(o, true); UI.dirtyBehind = true; }
 Object.assign(ACT, {
   'oil-tpl': () => XLSX.writeFile(oilTemplateBook(), 'FPS_OIL_import_template.xlsx'),
@@ -4961,6 +4966,7 @@ Object.assign(CHG, {
   'imp-bind': el => { const x = UI.imp.photos.find(p => p.name === el.dataset.name); if (x) x.row = +el.value || 0; renderModal(); },
   'imp-keep': el => { UI.imp.skip[el.dataset.n] = !el.checked; renderModal(); },
   'exp-set': el => { UI.exp[el.dataset.k] = el.value; renderModal(); },
+  'exp-conv': el => { UI.exp.conv = el.checked; renderModal(); },
   'exp-pid': el => { UI.exp.pid = el.value; UI.exp.scope = 'aircraft'; renderModal(); },
   'oil-tick': el => { UI.oil.sel[el.dataset.id] = el.checked; render(); },
   'oil-tick-all': el => { const rows = route().page === 'project' ? projOil(route().id) : oilFiltered(); rows.forEach(o => { UI.oil.sel[o.id] = el.checked; }); render(); },
