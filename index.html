@@ -1132,6 +1132,9 @@ details.dd .ddm{position:absolute;right:0;top:calc(100% + 4px);z-index:20;backgr
 details.dd .ddm .btn{justify-content:flex-start}
 details.dd .ddm .small{padding:4px 8px}
 details.dd.l .ddm{left:0;right:auto}
+details.dd .ddm .small .switch{display:flex;margin:3px 0}
+.mxtick{display:inline-flex;margin-right:6px;vertical-align:middle;cursor:pointer}.mxtick input{width:14px;height:14px;accent-color:var(--blue)}
+table.mx th.ticked{box-shadow:inset 0 -3px 0 var(--blue)}
 
 </style>
 </head>
@@ -3806,7 +3809,7 @@ const initials = uid => { const u = user(uid); if (!u) return ''; const w = u.na
 const checklist = id => byId(S.db.checklists, id);
 const canEditChecklist = (uid, p) => !!p && !isClosedProject(p) && (runsProject(uid, p) || projTasks(p.id).some(t => t.assigneeId === uid));
 const markCls = m => ({ '+': 'm-ok', '−': 'm-no', '?': 'm-q', '!': 'm-x' }[m] || 'm-no');
-UI.mx = { type: 'REDELIVERY', st: 'ACTIVE', quick: '', r: 0, c: 0, coordEdit: null, tsort: 'name' };
+UI.mx = { type: 'REDELIVERY', st: 'ACTIVE', quick: '', r: 0, c: 0, coordEdit: null, tsort: 'name', sel: {}, exp: { due: true, status: true, coord: true } };
 function mxModel() {
   const f = UI.mx, tpl = S.db.templates.find(t => t.projectType === f.type);
   const cols = S.db.projects.filter(p => p.type === f.type && (f.st === 'ALL' || isActiveProject(p))).sort((a, b) => cmp(a.plannedDelivery, b.plannedDelivery));
@@ -3826,7 +3829,8 @@ function viewMatrix() {
     ['Document Coordinator', p => coordCell(p, 'docCoordId')],
     ['OIL open', p => { const n = projOil(p.id).filter(o => o.status === 'OPEN' || o.status === 'PENDING').length; return n ? '<a href="#/app/project/' + p.id + '/oil" class="badge b-mag">' + n + '</a>' : '<span class="faint">0</span>'; }]
   ];
-  const head = '<tr><th class="mxh">Task (template ' + esc(PROJECT_TYPES[f.type].label) + ')</th><th class="r small">W</th>' + cols.map((p, ci) => '<th class="mxcol' + (ci === f.c ? ' curc' : '') + '"><a href="#/app/project/' + p.id + '/tasks">' + esc(pLabel(p)) + '</a><div class="small faint num">' + esc(p.msn) + '</div></th>').join('') + '</tr>';
+  const nTick = cols.filter(p => f.sel[p.id]).length;
+  const head = '<tr><th class="mxh"><label class="mxtick" title="Tick all projects shown for export"><input type="checkbox" data-act-change="mx-tick-all"' + (cols.length && nTick === cols.length ? ' checked' : '') + ' aria-label="Tick all projects"></label>Task (template ' + esc(PROJECT_TYPES[f.type].label) + ')</th><th class="r small">W</th>' + cols.map((p, ci) => '<th class="mxcol' + (ci === f.c ? ' curc' : '') + (f.sel[p.id] ? ' ticked' : '') + '"><label class="mxtick" title="Tick for export"><input type="checkbox" data-act-change="mx-tick" data-id="' + p.id + '"' + (f.sel[p.id] ? ' checked' : '') + ' aria-label="Tick ' + esc(pLabel(p)) + ' for export"></label><a href="#/app/project/' + p.id + '/tasks">' + esc(pLabel(p)) + '</a><div class="small faint num">' + esc(p.msn) + '</div></th>').join('') + '</tr>';
   const metaRows = meta.map(m => '<tr class="mxmeta"><th class="mxh">' + m[0] + '</th><td></td>' + cols.map(p => '<td>' + m[1](p) + '</td>').join('') + '</tr>').join('');
   const body = M.rows.map((r, ri) => '<tr><th class="mxh' + (ri === f.r ? ' curr' : '') + '"><span class="tt2 ' + (r.type === 'PHYSICAL' ? 'ph' : 'dc') + '">' + (r.type === 'PHYSICAL' ? 'P' : 'D') + '</span>' + esc(r.name) + '</th><td class="r small num faint">' + r.weight + '</td>' +
     cols.map((p, ci) => {
@@ -3846,7 +3850,9 @@ function viewMatrix() {
     '<div class="tm un"><span class="ini">—</span><span class="grow">Unassigned</span><span class="num">' + unassigned + '</span><span class="wl"></span></div>' +
     '<div class="small faint mt">Right column: Workload score today (100 = full). It helps you pick someone with capacity.</div></div></div>';
   const quickBar = f.quick ? '<div class="quickbar">Quick assign: <b>' + esc(uname(f.quick)) + '</b> — click cells to assign. Each assignment can be undone with Ctrl+Z. <button class="btn sm" data-act="mx-quick" data-id="' + f.quick + '">Stop (Esc)</button></div>' : '';
-  return '<div class="page wide"><div class="row mb"><h2 class="grow">Task Distribution</h2>' + exportMenu([['mx-xlsx', 'Excel'], ['mx-pdf', 'PDF (print)'], ['mx-csv', 'CSV']], 'The matrix of the project type shown.') + '</div>' +
+  return '<div class="page wide"><div class="row mb"><h2 class="grow">Task Distribution</h2>' + exportMenu([['mx-xlsx', 'Excel'], ['mx-pdf', 'PDF (print)'], ['mx-csv', 'CSV']],
+    [['due', 'Due date'], ['status', 'Status (✓ completed, overdue)'], ['coord', 'Coordinator rows']].map(k => '<label class="switch" style="color:var(--ink)"><input type="checkbox" data-act-change="mx-exp" data-k="' + k[0] + '"' + (f.exp[k[0]] ? ' checked' : '') + '><span>' + k[1] + '</span></label>').join('') +
+    '<div class="mt">' + (nTick ? nTick + ' ticked project(s).' : 'All ' + cols.length + ' project(s) shown.') + ' Tick projects in the column headers to export only those.</div>', 'Export' + (nTick ? ' <span class="badge b-blue">' + nTick + '</span>' : '')) + '</div>' +
     '<div class="filters">' + fsel('mx.type', 'Project Type (rows = its template tasks)', opts(TYPE_KEYS.map(k => [k, PROJECT_TYPES[k].label]), f.type)) + fsel('mx.st', 'Projects', opts([['ACTIVE', 'Active'], ['ALL', 'Active + completed']], f.st)) +
       '<div class="small faint grow">Keys: arrows / Tab / Home / End move · Enter or double-click opens the task · Del unassigns · Space completes / reopens · double-click a coordinator to change it</div></div>' +
     quickBar +
@@ -3859,9 +3865,14 @@ function coordCell(p, k) {
   return '<span class="coord" data-dbl="mx-coord-edit" data-pid="' + p.id + '" data-k="' + k + '" title="Double-click to change' + (canEditProject(S.me, p) ? '' : ' (coordinators of this project only)') + '">' + esc(uname(p[k]).split(' ')[0]) + ' <b>' + initials(p[k]) + '</b></span>';
 }
 function mxSetCursor(r, c) { UI.mx.r = r; UI.mx.c = c; }
+function mxExpCols() { const M = mxModel(), t = M.cols.filter(p => UI.mx.sel[p.id]); return t.length ? t : M.cols; }
 function mxAoa() {
-  const M = mxModel(), head = ['Task', 'Weight'].concat(M.cols.map(p => pLabel(p) + ' (MSN ' + p.msn + ')'));
-  return [head].concat(M.rows.map((r, ri) => [r.name, r.weight].concat(M.cols.map((p, ci) => { const t = M.cell(ri, ci); return !t ? '' : (t.assigneeId ? uname(t.assigneeId) : 'Unassigned') + (t.status === 'COMPLETED' ? ' ✓' : ''); }))));
+  const M = mxModel(), o = UI.mx.exp, cols = mxExpCols(), idx = cols.map(p => M.cols.indexOf(p));
+  const head = ['Task', 'Weight'].concat(cols.map(p => pLabel(p) + ' (MSN ' + p.msn + ')'));
+  const coord = o.coord ? [['Document Coordinator', ''].concat(cols.map(p => uname(p.docCoordId))), ['Physical Coordinator', ''].concat(cols.map(p => uname(p.physCoordId)))] : [];
+  const cellText = t => !t ? '' : (t.assigneeId ? uname(t.assigneeId) : 'Unassigned') + (o.due && t.dueDate ? ' · ' + fmtDate(t.dueDate) : '') +
+    (o.status ? (t.status === 'COMPLETED' ? ' ✓' : dueBucket(t) === 'Overdue' ? ' · overdue' : '') : '');
+  return [head].concat(coord, M.rows.map((r, ri) => [r.name, r.weight].concat(idx.map(ci => cellText(M.cell(ri, ci))))));
 }
 function mxAct(kind) {
   const M = mxModel(), t = M.cell(UI.mx.r, UI.mx.c); if (!t) return;
@@ -4046,6 +4057,9 @@ Object.assign(ACT, {
   palette: () => openPalette()
 });
 Object.assign(CHG, {
+  'mx-tick': el => { UI.mx.sel[el.dataset.id] = el.checked; render(); },
+  'mx-tick-all': el => { mxModel().cols.forEach(p => { UI.mx.sel[p.id] = el.checked; }); render(); },
+  'mx-exp': el => { UI.mx.exp[el.dataset.k] = el.checked; },
   'mx-coord': el => { UI.mx.coordEdit = null; const k = el.dataset.k; done(A.updateProject(el.dataset.pid, { [k]: el.value }), (k === 'physCoordId' ? 'Physical' : 'Document') + ' Coordinator is now ' + uname(el.value) + '.'); },
   'cl-note': el => { const { row, p } = clRow(el); if (isCp(S.me) || !clGuard(p)) { render(); return; } row.note = el.value.trim(); saveDb(); },
   'cl-cpnote': el => { const { cl, row, p } = clRow(el); if (!(isCp(S.me) && cl.cpVisible && cpSees(S.me, p) && isActiveProject(p))) { toast('Only the counterparty writes in this column.', true); render(); return; } row.cpNote = el.value.trim(); logAct(p.id, 'Counterparty note on “' + row.text + '” (' + cl.name + ').'); saveDb(); },
@@ -5428,8 +5442,8 @@ Object.assign(ACT, {
   'cl-pdf': el => { const cl = checklist(el.dataset.cl), p = project(cl.projectId), aoa = clSheet(cl).map(r => r.slice(1)); aoaPdf('Checklist — ' + cl.name, pLabelLong(p) + ' · ' + cl.findingType, [['', aoa]], aoa[0].length > 5); },
   'plan-xlsx': () => xlsxDownload('FPS_sales_redelivery_plan_' + S.today + '.xlsx', [['Plan', planAoa(), [12, 9, 12, 12, 13].concat(POSITIONS.map(() => [16, 18, 16]).flat())]]),
   'plan-pdf': () => aoaPdf('Sales & Redelivery plan', 'Planned components per aircraft; actual positions come from the operator’s M&E data.', [['', planAoa()]], true),
-  'mx-xlsx': () => xlsxDownload('FPS_task_distribution_' + UI.mx.type + '_' + S.today + '.xlsx', [['Matrix', mxAoa(), [40, 8].concat(mxModel().cols.map(() => 18))]]),
-  'mx-pdf': () => aoaPdf('Task Distribution — ' + PROJECT_TYPES[UI.mx.type].label, 'Assigned user per task and project (✓ completed).', [['', mxAoa()]], true),
+  'mx-xlsx': () => xlsxDownload('FPS_task_distribution_' + UI.mx.type + '_' + S.today + '.xlsx', [['Matrix', mxAoa(), [40, 8].concat(mxExpCols().map(() => UI.mx.exp.due ? 26 : 18))]]),
+  'mx-pdf': () => aoaPdf('Task Distribution — ' + PROJECT_TYPES[UI.mx.type].label, 'Assigned user per task and project' + (UI.mx.exp.due ? ', due date' : '') + (UI.mx.exp.status ? ' (✓ completed, overdue marked)' : '') + '.', [['', mxAoa()]], true),
   'st-cl-pdf': () => { const t = curCl(); aoaPdf('Checklist template — ' + t.name, t.findingType + ' · mark columns: ' + t.cols.map(c => c.name).join(', '), [['', clTplSheet(t)]]); },
   'st-bt-pdf': () => { const bt = curBt(); aoaPdf('Document index template — ' + bt.name + ' (v' + bt.version + ')', bt.desc || '', [['', btTplSheet(bt)]], true); },
   'ac-pdf': () => aoaPdf('Acceptance scenarios', 'FPS demo ' + S.db.meta.demoVersion + ' · ' + ACCEPTANCE.length + ' scenarios', [['', [['ID', 'Scenario and expected result', 'How to try in the demo', 'Status', 'Notes']].concat(ACCEPTANCE.map((c, i) => [acId(i), c[0].replace(/<[^>]+>/g, ''), c[2], '', '']))]], true)
