@@ -1125,6 +1125,12 @@ input.in.b{font-weight:600;font-family:var(--display)}
   .shell.collapsed .rail nav{flex:none;padding:4px 0}
   .rail .mini{padding:4px 0}
 }
+details.dd{position:relative}
+details.dd>summary{list-style:none;cursor:pointer}
+details.dd>summary::-webkit-details-marker{display:none}
+details.dd .ddm{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 8px 24px rgba(0,0,0,.15);padding:6px;display:flex;flex-direction:column;gap:2px;min-width:230px}
+details.dd .ddm .btn{justify-content:flex-start}
+details.dd .ddm .small{padding:4px 8px}
 
 </style>
 </head>
@@ -2195,7 +2201,7 @@ function viewPortfolio() {
   if (isCp(S.me)) return cpPortfolio();
   const f = UI.pf, R = S.db.refs, rows = portfolioRows();
   return '<div class="page">' +
-    '<div class="row mb"><h2 class="grow">Project Portfolio</h2><button class="btn primary" data-act="new-project">+ Start project</button></div>' +
+    '<div class="row mb"><h2 class="grow">Project Portfolio</h2><details class="dd"><summary class="btn">Export ▾</summary><div class="ddm"><button class="btn ghost" data-act="pf-xlsx">Excel — one row per project</button><button class="btn ghost" data-act="pf-print">Print report (PDF)</button><div class="small faint">The projects as filtered now (' + rows.length + ').</div></div></details><button class="btn primary" data-act="new-project">+ Start project</button></div>' +
     '<div class="small muted mb">Aircraft that are in a project. Aircraft in operation are not listed here — they are information only, under ' + lnk('#/app/fleet', 'Fleet') + '. A closed project stays on its aircraft as read-only history (Status: Closed).</div>' +
     '<div class="filters">' +
       '<label class="f grow" style="min-width:220px"><span>Search (MSN, registration, lessor, coordinator…)</span><input class="in" data-f="pf.q" value="' + esc(f.q) + '" placeholder="e.g. 7831 or XX-FPA"></label>' +
@@ -5272,12 +5278,12 @@ document.addEventListener('keydown', ev => {
   else if (t.classList.contains('tagren')) { ev.preventDefault(); ACT['pf-tag-ren'](t); }
 });
 'use strict';
-function printHtml(title, body) {
+function printHtml(title, body, extraCss) {
   const css = 'body{font:11px/1.45 "Segoe UI",Arial,sans-serif;color:#1B2A33;margin:16mm 14mm}h1{font-size:19px;margin:0 0 2px}h2{font-size:13.5px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1B2A33}' +
     '.m{color:#5F6E76}table{width:100%;border-collapse:collapse;margin:4px 0 6px}th,td{text-align:left;padding:3px 6px;border-bottom:1px solid #D5DCDF;vertical-align:top}th{font-size:10px;color:#5F6E76;text-transform:uppercase;letter-spacing:.03em}' +
     '.kv{display:grid;grid-template-columns:150px 1fr 150px 1fr;gap:2px 10px}.kv b{font-weight:600}.late{color:#B3261E;font-weight:600}.soon{color:#8A6200}.done{color:#1E5E37}.none{color:#5F6E76;font-style:italic}' +
     '@page{margin:12mm}h2{page-break-after:avoid}tr{page-break-inside:avoid}';
-  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>';
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + (extraCss || '') + '</style></head><body>' + body + '</body></html>';
   const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
   const d = fr.contentWindow.document; d.open(); d.write(html); d.close();
   setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 250);
@@ -5313,6 +5319,56 @@ function statusReportHtml(p) {
 }
 Object.assign(ACT, {
   'status-report': el => { const p = project(el.dataset.id); printHtml('Status report — ' + pLabel(p) + ' — ' + S.today, statusReportHtml(p)); }
+});
+function pfFilterText() {
+  const f = UI.pf, out = [];
+  out.push('Status: ' + ({ ACTIVE: 'open projects', CLOSED: 'closed (history)', ALL: 'all' }[f.status] || f.status));
+  if (f.type) out.push('Type: ' + PROJECT_TYPES[f.type].label);
+  if (f.lessor) out.push('Lessor: ' + f.lessor);
+  if (f.fleet) out.push('Aircraft type / fleet: ' + f.fleet);
+  if (f.location) out.push('Location: ' + (f.location === '__none' ? 'none' : f.location));
+  if (f.coord) out.push('Coordinator: ' + uname(f.coord));
+  if (f.q) out.push('Search: “' + f.q + '”');
+  if (f.favOnly) out.push('My favourites only');
+  if (f.tags && f.tags.length) out.push('My tags: ' + f.tags.join(', '));
+  if (f.openOnly) out.push('With open OIL findings');
+  if (f.ours) out.push('Waiting on us');
+  return out.join(' · ');
+}
+function pfReportRow(p) {
+  const g = projProgress(p.id), nm = nextMilestone(p.id), d = diffDays(p.plannedDelivery, S.today), open = projOil(p.id).filter(o => o.status === 'OPEN' || o.status === 'PENDING');
+  return { p, g, nm, d, oDoc: open.filter(o => o.findingType === 'DOCUMENT').length, oPhys: open.filter(o => o.findingType === 'PHYSICAL').length, ours: oilOurs(p),
+    miss: projDocs(p.id).filter(x => x.st === 'MISSING').length, why: attentionReasons(p) };
+}
+const PF_XCOLS = ['Type', 'Registration', 'MSN', 'Aircraft type', 'Lessor', 'Counterparty', 'Status', 'Location', 'Document Coordinator', 'Physical Coordinator', 'Planned Delivery', 'Days to delivery', 'Technical Acceptance',
+  'Tasks done', 'Tasks total', 'Weight done %', 'Milestones reached', 'Milestones total', 'Next milestone', 'Next milestone date', 'Late milestones',
+  'Overdue tasks', 'Tasks due ≤ 7 days', 'Unassigned tasks', 'Open findings — Document', 'Open findings — Physical', 'Findings waiting on us', 'Missing documents', 'Needs attention'];
+function pfReportSheet(rows) {
+  return [PF_XCOLS].concat(rows.map(x => { const p = x.p, g = x.g;
+    return [PROJECT_TYPES[p.type].label, p.registration || '', p.msn, p.aircraftType, p.lessor, p.counterparty || '', p.status, p.location || '', uname(p.docCoordId) || '', uname(p.physCoordId) || '',
+      p.plannedDelivery, isActiveProject(p) ? x.d : '', p.techAcceptance || '', g.tasksDone, g.tasks, g.weightPct, g.msDone, g.ms, x.nm ? x.nm.name : '', x.nm ? x.nm.date || '' : '', g.lateMs,
+      g.overdue, g.dueSoon, g.unassigned, x.oDoc, x.oPhys, x.ours, x.miss, x.why.join('; ')]; }));
+}
+function pfReportHtml(rows) {
+  const sum = k => rows.reduce((s, x) => s + k(x), 0);
+  const tot = [['Projects', rows.length], ['Overdue tasks', sum(x => x.g.overdue)], ['Unassigned tasks', sum(x => x.g.unassigned)], ['Late milestones', sum(x => x.g.lateMs)],
+    ['Open findings', sum(x => x.oDoc + x.oPhys)], ['Waiting on us', sum(x => x.ours)], ['Missing documents', sum(x => x.miss)]];
+  return '<h1>Portfolio status report</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · prepared by ' + esc(uname(S.me)) + '<br>' + esc(pfFilterText()) + '</div>' +
+    '<h2>Totals</h2><div class="kv">' + tot.map(t => '<b>' + t[0] + '</b><span>' + t[1] + '</span>').join('') + '</div>' +
+    '<h2>Projects</h2>' + repTable(['Project', 'Status · location', 'Planned Delivery', 'Progress', 'Next milestone', 'Tasks: overdue / ≤7 d / unassigned', 'Findings: doc / phys (ours)', 'Missing docs', 'Needs attention'],
+      rows.map(x => { const p = x.p, g = x.g;
+        return ['<b>' + esc(pLabel(p)) + '</b><div class="m">' + esc(PROJECT_TYPES[p.type].label + ' · ' + p.aircraftType) + '<br>' + esc(p.counterparty || p.lessor) + '</div>', esc(p.status) + '<div class="m">' + esc(p.location || 'no location') + '</div>',
+          fmtDate(p.plannedDelivery) + (isActiveProject(p) ? '<div class="' + (x.d < 0 ? 'late' : 'm') + '">' + (x.d < 0 ? -x.d + ' d ago' : 'in ' + x.d + ' d') + '</div>' : ''),
+          g.tasksDone + '/' + g.tasks + ' tasks · ' + g.weightPct + ' %<div class="m">' + g.msDone + '/' + g.ms + ' milestones</div>',
+          x.nm ? esc(x.nm.name) + '<div class="' + (msState(x.nm) === 'late' ? 'late' : 'm') + '">' + fmtDate(x.nm.date) + '</div>' : '—',
+          '<span class="' + (g.overdue ? 'late' : '') + '">' + g.overdue + '</span> / ' + g.dueSoon + ' / ' + g.unassigned,
+          x.oDoc + ' / ' + x.oPhys + (x.ours ? ' <span class="late">(' + x.ours + ')</span>' : ''), String(x.miss), esc(x.why.join('; ')) || '—']; }), 'No project matches the Portfolio filters.');
+}
+Object.assign(ACT, {
+  'pf-xlsx': () => { const rows = portfolioRows().map(pfReportRow);
+    xlsxDownload('FPS_portfolio_status_' + S.today + '.xlsx', [['Portfolio', pfReportSheet(rows), [12, 12, 9, 12, 24, 24, 13, 9, 20, 20, 13, 9, 13, 8, 8, 9, 9, 9, 30, 13, 8, 8, 9, 9, 10, 10, 10, 10, 60]],
+      ['About', [['FPS portfolio status report'], ['Date', S.today], ['Prepared by', uname(S.me)], ['Filters', pfFilterText()], ['Projects', rows.length]], [14, 90]]]); },
+  'pf-print': () => printHtml('Portfolio status report — ' + S.today, pfReportHtml(portfolioRows().map(pfReportRow)), '@page{size:A4 landscape;margin:10mm}body{margin:8mm}')
 });
 'use strict';
 UI.st = { bt: 'bt1', ptype: 'REDELIVERY', cl: 'clt1' };
