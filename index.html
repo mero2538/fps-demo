@@ -2351,7 +2351,9 @@ function pOil(p, ft) {
   const ticked = Object.keys(f.sel || {}).filter(k => f.sel[k] && oilItem(k)).length;
   return '<div class="row mb wrap"><div class="grow small faint">' + (cp ? 'Answer in “Response”, set your own status, pass the ball back, or raise a new finding. The text of our findings stays ours.' : 'Counterparty for this project: <b>' + esc(PROJECT_TYPES[p.type].counterparty) + '</b>. OIL findings are tracked separately and do not count in Workload.') + '</div>' +
     (canImportOil(S.me, p) ? '<button class="btn" data-act="oil-tpl" title="Excel template with every OIL field, ready to fill in">Download template</button><button class="btn" data-act="oil-import" data-id="' + p.id + '" data-ft="' + ft + '" title="Rows of ' + ft.toLowerCase() + ' findings only; other rows are skipped">Import…</button>' : '') +
-    '<button class="btn" data-act="oil-export" data-id="' + p.id + '" data-ft="' + ft + '">Export…' + (ticked ? ' <span class="badge b-blue">' + ticked + ' ticked</span>' : '') + '</button>' +
+    exportMenu([['oil-exp-xlsx', 'Excel', 'data-id="' + p.id + '" data-ft="' + ft + '"'], ['oil-exp-zip', 'Excel + photos (ZIP)', 'data-id="' + p.id + '" data-ft="' + ft + '"'], ['oil-exp-pdf', 'PDF (print)', 'data-id="' + p.id + '" data-ft="' + ft + '"']],
+      '<label class="switch" style="color:var(--ink)"><input type="checkbox" data-act-change="exp-conv"' + (UI.exp.conv !== false ? ' checked' : '') + '><span>Include conversation</span></label>' +
+      '<div class="mt">' + (ticked ? ticked + ' ticked finding(s).' : rows.length + ' finding(s) as filtered now.') + ' The ZIP imports back; the conversation is ignored then.</div>', 'Export' + (ticked ? ' <span class="badge b-blue">' + ticked + '</span>' : '')) +
     (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="new-oil" data-id="' + p.id + '" data-ft="' + ft + '">+ Raise ' + ft.toLowerCase() + ' finding</button>' : '') + '</div>' +
     '<div class="grid2"><div class="panel"><div class="ph"><h3 class="grow">Findings by category and status</h3><span class="small faint">Click a number to filter</span></div><div class="pb" style="overflow:auto">' + oilSummary(base, p.id) + '</div></div>' +
     '<div class="panel"><div class="ph"><h3 class="grow">Who must act next</h3></div><div class="pb">' + oilBallPanel(base) + '</div></div></div>' +
@@ -4891,8 +4893,8 @@ const oilConvAuthor = c => c.userId ? uname(c.userId) + (isCp(c.userId) ? ' (' +
 const oilConv = o => S.db.comments.filter(c => c.entity === 'oil' && c.entityId === o.id).sort((a, b) => a.at.localeCompare(b.at));
 const oilConvMsg = c => c.userId ? c.text : c.text.replace(/^\[Counterparty\]\s*/, '');
 function oilConvText(o) { const t = oilConv(o).map(c => c.at.replace('T', ' ') + ' · ' + oilConvAuthor(c) + ': ' + oilConvMsg(c)).join('\n'); return t.length > 32000 ? t.slice(0, 31990) + ' …' : t; }
-async function exportZip(list, scope, pid) {
-  const conv = UI.exp.conv !== false, rows = [OIL_COLS.map(c => c[0]).concat(OIL_EXPORT_EXTRA).concat(conv ? ['Conversation'] : [])], files = [];
+function oilWorkbook(list) {
+  const conv = UI.exp.conv !== false, rows = [OIL_COLS.map(c => c[0]).concat(OIL_EXPORT_EXTRA).concat(conv ? ['Conversation'] : [])];
   list.forEach((o, i) => {
     const rowNo = i + 2, ph = (o.photos || []).map(x => rowNo + '-' + x.name);
     rows.push(oilRowValues(o).concat([pLabelLong(project(o.projectId)), o.docCode ? docCodeLabel(o.docCode) : '', ph.join(', ')]).concat(conv ? [oilConvText(o)] : []));
@@ -4900,6 +4902,10 @@ async function exportZip(list, scope, pid) {
   const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = rows[0].map(h => ({ wch: h === 'Conversation' ? 80 : h === 'Finding' || h === 'Response' ? 50 : Math.max(12, h.length + 2) }));
   XLSX.utils.book_append_sheet(wb, ws, 'OIL');
+  return wb;
+}
+async function exportZip(list, scope, pid) {
+  const wb = oilWorkbook(list), files = [];
   const base = 'FPS_OIL_' + exportLabel(scope, pid) + '_' + S.today;
   files.push({ name: base + '.xlsx', data: new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })) });
   for (let i = 0; i < list.length; i++) for (const x of list[i].photos || []) files.push({ name: 'photos/' + (i + 2) + '-' + x.name, data: await photoBlob(x) });
@@ -4974,7 +4980,7 @@ Object.assign(CHG, {
   'imp-bind': el => { const x = UI.imp.photos.find(p => p.name === el.dataset.name); if (x) x.row = +el.value || 0; renderModal(); },
   'imp-keep': el => { UI.imp.skip[el.dataset.n] = !el.checked; renderModal(); },
   'exp-set': el => { UI.exp[el.dataset.k] = el.value; renderModal(); },
-  'exp-conv': el => { UI.exp.conv = el.checked; renderModal(); },
+  'exp-conv': el => { UI.exp.conv = el.checked; if (document.querySelector('#modal .overlay')) renderModal(); },
   'exp-pid': el => { UI.exp.pid = el.value; UI.exp.scope = 'aircraft'; renderModal(); },
   'oil-tick': el => { UI.oil.sel[el.dataset.id] = el.checked; render(); },
   'oil-tick-all': el => { const rows = route().page === 'project' ? projOil(route().id) : oilFiltered(); rows.forEach(o => { UI.oil.sel[o.id] = el.checked; }); render(); },
@@ -5406,7 +5412,15 @@ function cpReportSheet(ps) {
         all.filter(o => o.status === 'CLOSED' || o.status === 'EXCEPTION').length]; }));
 }
 const cpFilterText = () => { const f = UI.pf, out = ['Projects shared with ' + user(S.me).org]; if (f.favOnly) out.push('my favourites only'); if (f.tags && f.tags.length) out.push('my tags: ' + f.tags.join(', ')); if (f.ours) out.push('waiting on you'); return out.join(' · '); };
+function oilExportScope(el) {
+  UI.exp.ftype = el.dataset.ft; UI.exp.pid = el.dataset.id;
+  const ticked = exportList('ticked').filter(o => o.projectId === el.dataset.id && o.findingType === el.dataset.ft);
+  return ticked.length ? { list: ticked, scope: 'ticked' } : { list: oilFiltered().sort((a, b) => a.itemNo - b.itemNo), scope: 'aircraft' };
+}
 Object.assign(ACT, {
+  'oil-exp-xlsx': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } XLSX.writeFile(oilWorkbook(x.list), 'FPS_OIL_' + exportLabel(x.scope, x.pid || el.dataset.id) + '_' + (el.dataset.ft === 'PHYSICAL' ? 'physical' : 'document') + '_' + S.today + '.xlsx'); toast(x.list.length + ' finding(s) exported.'); },
+  'oil-exp-zip': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } exportZip(x.list, x.scope, el.dataset.id).then(() => toast(x.list.length + ' finding(s) exported with their photos.')); },
+  'oil-exp-pdf': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } exportPdf(x.list, x.scope, el.dataset.id); },
   'status-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_status_report_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', statusReportSheets(p)); },
   'cp-pf-xlsx': () => xlsxDownload('FPS_shared_projects_' + S.today + '.xlsx', [['Projects', cpReportSheet(cpReportRows()), [12, 12, 9, 12, 13, 13, 9, 13, 11, 11, 10, 10, 10]], ['About', [['FPS shared projects report'], ['Date', S.today], ['Prepared by', uname(S.me) + ' (' + user(S.me).org + ')'], ['Filters', cpFilterText()]], [14, 80]]]),
   'cp-pf-pdf': () => aoaPdf('Shared projects report', cpFilterText(), [['', cpReportSheet(cpReportRows())]], true),
