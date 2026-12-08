@@ -2127,6 +2127,14 @@ function sortTh(area, col, label, cls) {
   const s = UI[area], on = s.sort === col;
   return '<th class="sort ' + (cls || '') + '" data-act="sort" data-area="' + area + '" data-col="' + col + '">' + label + (on ? (s.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
 }
+const LIST_DEF = {};
+function listArea(area, filters, sort, dir) { if (!UI[area]) { UI[area] = Object.assign({ sort, dir: dir || 1 }, filters); LIST_DEF[area] = Object.assign({}, filters); } return UI[area]; }
+const lc = v => String(v == null ? '' : v).toLocaleLowerCase('en');
+const qHit = (q, parts) => !String(q || '').trim() || lc(parts.join(' ')).indexOf(lc(String(q).trim())) > -1;
+function sortBy(rows, area, keys) { const s = UI[area], k = keys[s.sort] || keys[Object.keys(keys)[0]]; return rows.slice().sort((a, b) => s.dir * cmp(k(a), k(b))); }
+const fsearch = (key, val, ph) => '<label class="f grow" style="min-width:180px"><span>Search</span><input class="in" data-f="' + key + '" value="' + esc(val) + '" placeholder="' + esc(ph || '') + '"></label>';
+const filterBar = (area, inner, n, total) => '<div class="filters">' + inner + '<button class="btn sm ghost" data-act="clear-f" data-area="' + area + '">Clear filters</button></div><div class="small faint mb">' + (n === total ? n + ' shown' : n + ' of ' + total + ' shown') + '</div>';
+const keepIn = (f, k, vals) => { if (f[k] && vals.map(String).indexOf(String(f[k])) < 0) f[k] = ''; };
 function cmp(a, b) { if (a === b) return 0; if (a === '' || a == null) return 1; if (b === '' || b == null) return -1; return a < b ? -1 : 1; }
 function bicTag(o) {
   if (o.ballInCourt === 'NONE' || o.status === 'CLOSED' || o.status === 'EXCEPTION') return '<span class="faint small">—</span>';
@@ -2374,9 +2382,20 @@ function taskRow(t, showProject, tick) {
 }
 const TASK_HEAD = sp => '<thead><tr>' + (sp ? '<th>Project</th>' : '') + '<th>Task</th><th>Type</th><th>Milestone · offset</th><th>Due Date</th><th>When</th><th>Assigned User</th><th class="r">Weight</th><th class="r" title="Effective Weight today">Eff. today</th><th>Status</th></tr></thead>';
 function pTasks(p) {
-  const ts = projTasks(p.id).sort((a, b) => cmp(a.dueDate, b.dueDate));
-  return '<div class="row mb"><div class="grow small faint">Click a task to open its detail, comments and actions.</div>' + (canEditProject(S.me, p) ? '<button class="btn primary" data-act="new-task" data-id="' + p.id + '">+ Manual task</button>' : '') + '</div>' +
-    '<div class="panel tablewrap"><table class="t">' + TASK_HEAD(false) + '<tbody>' + ts.map(t => taskRow(t, false)).join('') + '</tbody></table></div>';
+  const f = listArea('ptk', { q: '', type: '', status: '', assignee: '', milestone: '', bucket: '', source: '', relation: '' }, 'dueDate');
+  const all = projTasks(p.id), msNames = projMilestones(p.id).map(m => m.name), people = [...new Set(all.map(t => t.assigneeId).filter(Boolean))];
+  keepIn(f, 'milestone', msNames); if (f.assignee !== '__none') keepIn(f, 'assignee', people);
+  const rows = sortBy(all.filter(t => qHit(f.q, [t.name, uname(t.assigneeId), t.type]) && (!f.type || t.type === f.type) && (!f.status || t.status === f.status) &&
+      (!f.assignee || (f.assignee === '__none' ? !t.assigneeId : t.assigneeId === f.assignee)) && (!f.milestone || (t.milestoneId && (milestone(t.milestoneId) || {}).name === f.milestone)) &&
+      (!f.bucket || dueBucket(t) === f.bucket) && (!f.source || t.source === f.source) && (!f.relation || t.relation === f.relation)), 'ptk',
+    { name: t => lc(t.name), type: t => t.type, milestone: t => t.milestoneId ? (milestone(t.milestoneId) || {}).order : 99, dueDate: t => t.dueDate, assignee: t => t.assigneeId ? lc(uname(t.assigneeId)) : '', weight: t => -t.weight, eff: t => -effWeight(t), status: t => t.status });
+  const bar = filterBar('ptk', fsearch('ptk.q', f.q, 'task or person') + fsel('ptk.type', 'Type', opts(['DOCUMENT', 'PHYSICAL'], f.type, 'Any')) + fsel('ptk.status', 'Status', opts(['OPEN', 'COMPLETED'], f.status, 'Any')) +
+    fsel('ptk.assignee', 'Assigned User', opt('', 'Any', f.assignee) + opt('__none', '— Unassigned —', f.assignee) + people.map(u => [u, uname(u)]).sort((a, b) => cmp(a[1], b[1])).map(x => opt(x[0], x[1], f.assignee)).join('')) +
+    fsel('ptk.milestone', 'Milestone', opts(msNames, f.milestone, 'Any')) + fsel('ptk.bucket', 'Due', opts(BUCKETS, f.bucket, 'Any')) +
+    fsel('ptk.source', 'Source', opts([['TEMPLATE', 'Template'], ['MANUAL', 'Manual']], f.source, 'Any')) + fsel('ptk.relation', 'Relation', opts([['LINKED', 'Linked'], ['INDEPENDENT', 'Independent']], f.relation, 'Any')), rows.length, all.length);
+  const head = '<thead><tr>' + sortTh('ptk', 'name', 'Task') + sortTh('ptk', 'type', 'Type') + sortTh('ptk', 'milestone', 'Milestone · offset') + sortTh('ptk', 'dueDate', 'Due Date') + '<th>When</th>' + sortTh('ptk', 'assignee', 'Assigned User') + sortTh('ptk', 'weight', 'Weight', 'r') + sortTh('ptk', 'eff', 'Eff. today', 'r') + sortTh('ptk', 'status', 'Status') + '</tr></thead>';
+  return '<div class="row mb"><div class="grow small faint">Click a task to open its detail, comments and actions.</div>' + (canEditProject(S.me, p) ? '<button class="btn primary" data-act="new-task" data-id="' + p.id + '">+ Manual task</button>' : '') + '</div>' + bar +
+    '<div class="panel tablewrap"><table class="t">' + head + '<tbody>' + (rows.length ? rows.map(t => taskRow(t, false)).join('') : '<tr><td colspan="9" class="empty">No task matches. Clear a filter.</td></tr>') + '</tbody></table></div>';
 }
 function pOil(p, ft) {
   if (UI.oil.project !== p.id || UI.oil.ftype !== ft) { Object.assign(UI.oil, { q: '', category: '', status: '', ball: '', owner: '', doc: UI.oil.project === p.id ? UI.oil.doc : '', sel: {} }); UI.oil.project = p.id; UI.oil.ftype = ft; }
@@ -2403,13 +2422,20 @@ function pOil(p, ft) {
     '<div class="row mb"><div class="small faint grow">' + rows.length + ' of ' + base.length + ' ' + ft.toLowerCase() + ' finding(s)' + (ticked ? ' · ' + ticked + ' ticked <a href="#" data-act="oil-untick">untick all</a>' : '') + '</div></div>' + oilTable(rows, false);
 }
 function pFiles(p) {
-  const cp = isCp(S.me), fs = S.db.files.filter(f => f.projectId === p.id && (!cp || f.shared)), ed = canEditProject(S.me, p);
+  const cp = isCp(S.me), all = S.db.files.filter(f => f.projectId === p.id && (!cp || f.shared)), ed = canEditProject(S.me, p);
+  const F = listArea('pfl', { q: '', ftype: '', by: '', doc: '', shared: '' }, 'at', -1), kinds = [...new Set(all.map(f => f.fileType))].sort(), bys = [...new Set(all.map(f => f.uploadedBy))];
+  keepIn(F, 'ftype', kinds); keepIn(F, 'by', bys);
+  const fs = sortBy(all.filter(f => qHit(F.q, [f.name, f.docNode ? docCodeLabel(f.docNode) : '']) && (!F.ftype || f.fileType === F.ftype) && (!F.by || f.uploadedBy === F.by) &&
+      (!F.doc || (F.doc === 'yes') === !!f.docNode) && (cp || !F.shared || (F.shared === 'yes') === !!f.shared)), 'pfl',
+    { name: f => lc(f.name), type: f => f.fileType, size: f => f.size, by: f => lc(uname(f.uploadedBy)), at: f => f.at, doc: f => f.docNode || '~' });
+  const bar = filterBar('pfl', fsearch('pfl.q', F.q, 'file name or document code') + fsel('pfl.ftype', 'File type', opts(kinds, F.ftype, 'Any')) + fsel('pfl.by', 'Uploaded by', opts(bys.map(u => [u, uname(u)]), F.by, 'Anyone')) +
+    fsel('pfl.doc', 'Tied to a document', opts([['yes', 'Yes'], ['no', 'No']], F.doc, 'Any')) + (cp ? '' : fsel('pfl.shared', 'Shared', opts([['yes', 'Shared (+)'], ['no', 'Internal (−)']], F.shared, 'Any'))), fs.length, all.length);
   return '<div class="row mb"><div class="grow small faint">Demo stores file details only (name, type, size). Downloads produce a placeholder.' + (cp ? ' You see the files the coordinators shared with you.' : p.counterparty ? ' “Shared” files are visible to ' + esc(p.counterparty) + ' while the project is shared.' : '') + '</div>' +
-    (ed ? '<label class="btn primary">Upload file<input type="file" hidden data-act-change="upload" data-id="' + p.id + '"></label>' : '') + '</div>' +
-    '<div class="panel"><table class="t"><thead><tr><th>File Name</th><th>File Type</th><th>Size</th><th>Uploaded By</th><th>Upload Date/Time</th><th>Document</th>' + (cp ? '' : '<th>Shared</th>') + '<th></th></tr></thead><tbody>' +
+    (ed ? '<label class="btn primary">Upload file<input type="file" hidden data-act-change="upload" data-id="' + p.id + '"></label>' : '') + '</div>' + (all.length ? bar : '') +
+    '<div class="panel"><table class="t"><thead><tr>' + sortTh('pfl', 'name', 'File Name') + sortTh('pfl', 'type', 'File Type') + sortTh('pfl', 'size', 'Size') + sortTh('pfl', 'by', 'Uploaded By') + sortTh('pfl', 'at', 'Upload Date/Time') + sortTh('pfl', 'doc', 'Document') + (cp ? '' : '<th>Shared</th>') + '<th></th></tr></thead><tbody>' +
     (fs.length ? fs.map(f => '<tr><td>📄 ' + esc(f.name) + '</td><td>' + esc(f.fileType) + '</td><td class="num">' + fmtSize(f.size) + '</td><td>' + esc(uname(f.uploadedBy)) + '</td><td class="num">' + esc(f.at.replace('T', ' ')) + '</td><td class="small">' + (f.docNode ? '<a href="#" data-act="go" data-href="#/app/documents/' + p.id + '/' + encodeURIComponent(f.docNode) + '">' + esc(docCodeLabel(f.docNode)) + '</a>' : '<span class="faint">—</span>') + '</td>' +
       (cp ? '' : '<td class="c"><button class="mk ' + (f.shared ? 'm-ok' : 'm-no') + '" data-act="file-share" data-id="' + f.id + '"' + (ed ? '' : ' disabled') + ' title="' + (f.shared ? 'Shared with the counterparty' : 'Internal only') + '">' + (f.shared ? '+' : '−') + '</button></td>') +
-      '<td><button class="btn sm" data-act="download" data-id="' + f.id + '">Download</button></td></tr>').join('') : '<tr><td colspan="8" class="empty">' + (cp ? 'No file is shared with you yet.' : 'No files yet.') + '</td></tr>') +
+      '<td><button class="btn sm" data-act="download" data-id="' + f.id + '">Download</button></td></tr>').join('') : '<tr><td colspan="8" class="empty">' + (all.length ? 'No file matches. Clear a filter.' : cp ? 'No file is shared with you yet.' : 'No files yet.') + '</td></tr>') +
     '</tbody></table></div>';
 }
 function pNotes(p) {
@@ -2425,12 +2451,25 @@ function pNotes(p) {
     '<div class="panel mt"><div class="ph"><h3>Latest task comments in this project</h3></div><div class="pb"><div class="thread">' +
     (comments.length ? comments.map(c => '<div class="c"><div class="h">' + esc(uname(c.userId)) + ' on <a href="#" data-act="open-task" data-id="' + c.entityId + '">' + esc(task(c.entityId).name) + '</a> · ' + esc(c.at.replace('T', ' ')) + '</div><div>' + esc(c.text) + '</div></div>').join('') : '<div class="faint">No comments yet.</div>') + '</div></div></div>';
 }
+function actTopic(t) {
+  return /OIL #|finding/i.test(t) ? 'OIL' : /checklist/i.test(t) ? 'Checklist' : /^(Document|File|Uploaded file)/.test(t) ? 'Documents & files' : /^Milestone/.test(t) ? 'Milestone'
+    : /task|Assigned|Reassigned|^Due date|^Completed|^Reopened/i.test(t) ? 'Task' : 'Project';
+}
+const ACT_TOPICS = ['Project', 'Milestone', 'Task', 'Documents & files', 'Checklist', 'OIL'];
+function histRows(p) {
+  const f = listArea('phi', { q: '', who: '', range: 'ALL', topic: '' }, 'at', -1), from = f.range === 'ALL' ? '' : addDays(S.today, -(+f.range));
+  return sortBy(S.db.activity.filter(a => a.projectId === p.id && a.at.slice(0, 10) >= from && (!f.who || a.userId === f.who) && (!f.topic || actTopic(a.text) === f.topic) && qHit(f.q, [a.text, uname(a.userId)])), 'phi',
+    { at: a => a.at, who: a => lc(uname(a.userId)), topic: a => actTopic(a.text) });
+}
 function pHistory(p) {
-  const acts = S.db.activity.filter(a => a.projectId === p.id).sort((a, b) => b.at.localeCompare(a.at));
-  return '<div class="row mb"><div class="grow small faint">' + acts.length + ' change(s), newest first.</div>' + exportMenu([['hist-xlsx', 'Excel', 'data-id="' + p.id + '"'], ['hist-pdf', 'PDF (print)', 'data-id="' + p.id + '"']],
-      '<label class="f" style="color:var(--ink)"><span>Period</span><select class="in" data-act-change="hist-range">' + opts([['ALL', 'All'], ['30', 'Last 30 days'], ['90', 'Last 90 days']], UI.hist.range) + '</select></label><div class="mt">Who changed what and when, as listed here.</div>') + '</div>' +
-    '<div class="panel"><table class="t"><thead><tr><th style="width:150px">When</th><th style="width:150px">Who</th><th>What changed</th></tr></thead><tbody>' +
-    acts.map(a => '<tr><td class="num small">' + esc(a.at.replace('T', ' ')) + '</td><td class="small">' + esc(uname(a.userId)) + '</td><td>' + esc(a.text) + '</td></tr>').join('') + '</tbody></table></div>';
+  const f = listArea('phi', { q: '', who: '', range: 'ALL', topic: '' }, 'at', -1), allActs = S.db.activity.filter(a => a.projectId === p.id), people = [...new Set(allActs.map(a => a.userId))];
+  keepIn(f, 'who', people);
+  const acts = histRows(p);
+  return '<div class="row mb"><div class="grow small faint">Every change on ' + esc(pLabel(p)) + ', newest first unless sorted otherwise.</div>' + exportMenu([['hist-xlsx', 'Excel', 'data-id="' + p.id + '"'], ['hist-pdf', 'PDF (print)', 'data-id="' + p.id + '"']], 'The ' + acts.length + ' change(s) as filtered and sorted here.') + '</div>' +
+    filterBar('phi', fsearch('phi.q', f.q, 'words or person') + fsel('phi.who', 'Who', opts(people.map(u => [u, uname(u)]).sort((a, b) => cmp(a[1], b[1])), f.who, 'Anyone')) +
+      fsel('phi.range', 'Period', opts([['ALL', 'All'], ['30', 'Last 30 days'], ['90', 'Last 90 days']], f.range)) + fsel('phi.topic', 'About', opts(ACT_TOPICS, f.topic, 'Anything')), acts.length, allActs.length) +
+    '<div class="panel"><table class="t"><thead><tr>' + sortTh('phi', 'at', 'When', '" style="width:150px') + sortTh('phi', 'who', 'Who', '" style="width:150px') + sortTh('phi', 'topic', 'About', '" style="width:130px') + '<th>What changed</th></tr></thead><tbody>' +
+    acts.map(a => '<tr><td class="num small">' + esc(a.at.replace('T', ' ')) + '</td><td class="small">' + esc(uname(a.userId)) + '</td><td class="small faint">' + actTopic(a.text) + '</td><td>' + esc(a.text) + '</td></tr>').join('') + (acts.length ? '' : '<tr><td colspan="4" class="empty">No change matches. Clear a filter.</td></tr>') + '</tbody></table></div>';
 }
 function taskRowsFiltered() {
   const f = UI.tx;
@@ -2481,14 +2520,19 @@ function txBulkBar() {
     '<button class="btn sm ghost" data-act="tx-unsel">Clear selection</button></div>';
 }
 function viewMyTasks() {
-  const mine = S.db.tasks.filter(t => t.assigneeId === S.me && (isActiveProject(project(t.projectId)) || t.status === 'COMPLETED'));
-  const u = me();
-  const groups = BUCKETS.map(b => [b, mine.filter(t => dueBucket(t) === b).sort((a, c) => cmp(a.dueDate, c.dueDate))]);
+  const all = S.db.tasks.filter(t => t.assigneeId === S.me && (isActiveProject(project(t.projectId)) || t.status === 'COMPLETED'));
+  const u = me(), f = listArea('mt', { q: '', project: '', type: '', milestone: '' }, 'dueDate');
+  const projs = [...new Set(all.map(t => t.projectId))], msNames = [...new Set(all.filter(t => t.milestoneId).map(t => (milestone(t.milestoneId) || {}).name).filter(Boolean))].sort();
+  keepIn(f, 'project', projs); keepIn(f, 'milestone', msNames);
+  const mine = all.filter(t => qHit(f.q, [t.name, pLabelLong(project(t.projectId))]) && (!f.project || t.projectId === f.project) && (!f.type || t.type === f.type) && (!f.milestone || (t.milestoneId && (milestone(t.milestoneId) || {}).name === f.milestone)));
+  const keys = { project: t => lc(pLabel(project(t.projectId))), name: t => lc(t.name), type: t => t.type, milestone: t => t.milestoneId ? (milestone(t.milestoneId) || {}).order : 99, dueDate: t => t.dueDate, weight: t => -t.weight };
+  const groups = BUCKETS.map(b => { let g = mine.filter(t => dueBucket(t) === b); if (b === 'Completed') g = g.sort((a, c) => cmp(c.completedDate || '', a.completedDate || '')).slice(0, 15); return [b, sortBy(g, 'mt', keys)]; });
+  const bar = filterBar('mt', fsearch('mt.q', f.q, 'task or aircraft') + fsel('mt.project', 'Project', opts(projs.map(id => [id, pLabelLong(project(id))]), f.project, 'Any')) + fsel('mt.type', 'Type', opts(['DOCUMENT', 'PHYSICAL'], f.type, 'Any')) + fsel('mt.milestone', 'Milestone', opts(msNames, f.milestone, 'Any')), mine.length, all.length);
   return '<div class="page"><div class="row mb"><h2 class="grow">My Tasks — ' + esc(u.name) + '</h2><span class="small faint">Workload today: <b class="num">' + fmtNum(userWorkload(S.me).total, 1) + '</b> · ' + lnk('#/app/workload/' + S.me, 'details') + '</span></div>' +
-    '<div class="row wrap mb">' + groups.map(g => '<a class="badge ' + bucketTone[g[0]] + '" href="#mt-' + g[0].replace(/ /g, '') + '" style="text-decoration:none;font-size:13px;line-height:24px;padding:0 10px">' + g[0] + ' ' + g[1].length + '</a>').join('') + '</div>' +
+    bar + '<div class="row wrap mb">' + groups.map(g => '<a class="badge ' + bucketTone[g[0]] + '" href="#mt-' + g[0].replace(/ /g, '') + '" style="text-decoration:none;font-size:13px;line-height:24px;padding:0 10px">' + g[0] + ' ' + g[1].length + '</a>').join('') + '</div>' +
     groups.map(g => '<div class="panel mt" id="mt-' + g[0].replace(/ /g, '') + '"><div class="ph"><h3 class="grow">' + g[0] + '</h3><span class="badge ' + bucketTone[g[0]] + '">' + g[1].length + '</span></div>' +
-      (g[1].length ? '<table class="t"><thead><tr><th>Project / MSN</th><th>Task</th><th>Type</th><th>Milestone</th><th>Due Date</th><th class="r">Weight</th><th>Status</th><th></th></tr></thead><tbody>' +
-        (g[0] === 'Completed' ? g[1].slice(-15).reverse() : g[1]).map(t => { const p = project(t.projectId), ms = t.milestoneId ? milestone(t.milestoneId) : null;
+      (g[1].length ? '<table class="t"><thead><tr>' + sortTh('mt', 'project', 'Project / MSN') + sortTh('mt', 'name', 'Task') + sortTh('mt', 'type', 'Type') + sortTh('mt', 'milestone', 'Milestone') + sortTh('mt', 'dueDate', 'Due Date') + sortTh('mt', 'weight', 'Weight', 'r') + '<th>Status</th><th></th></tr></thead><tbody>' +
+        g[1].map(t => { const p = project(t.projectId), ms = t.milestoneId ? milestone(t.milestoneId) : null;
           return '<tr><td>' + lnk('#/app/project/' + p.id + '/tasks', esc(pLabelLong(p))) + '</td><td>' + '<a href="#" data-act="open-task" data-id="' + t.id + '"><b>' + esc(t.name) + '</b></a>' + '</td><td><span class="badge ' + (t.type === 'DOCUMENT' ? 'b-blue' : 'b-mag') + '">' + t.type + '</span></td><td class="small">' + (ms ? esc(ms.name) : '—') + '</td><td class="num">' + fmtDate(t.dueDate) + '</td><td class="r num">' + t.weight + '</td><td>' + tStatus(t.status) + '</td><td>' +
             (t.status === 'OPEN' ? '<button class="btn sm" data-act="task-status" data-id="' + t.id + '" data-s="COMPLETED">Complete</button>' : '<button class="btn sm" data-act="task-status" data-id="' + t.id + '" data-s="OPEN">Reopen</button>') + '</td></tr>'; }).join('') +
         '</tbody></table>' : '<div class="empty">Nothing here.</div>') + '</div>').join('') + '</div>';
@@ -2697,24 +2741,39 @@ function viewProductivity() {
       S.db.projects.map(p => ({ p, o: S.db.tasks.filter(t => t.projectId === p.id && t.assigneeId === sel.u.id && t.status === 'OPEN').length, c: S.db.tasks.filter(t => t.projectId === p.id && t.assigneeId === sel.u.id && t.status === 'COMPLETED').length })).filter(x => x.o + x.c)
         .map(x => '<tr><td>' + typeTag(x.p.type) + ' ' + esc(pLabel(x.p)) + ' ' + (isClosedProject(x.p) ? '<span class="badge b-green">' + x.p.status.toLowerCase() + ' project</span>' : '') + '</td><td class="r num">' + x.o + '</td><td class="r num">' + x.c + '</td></tr>').join('') + '</tbody></table></div></div>' : '<div class="empty">Click a user for details.</div>') + '</div>';
 }
+function notifProject(n) {
+  const m = /#\/app\/(task|oil|project|documents|checklists)\/([^/]+)/.exec(n.route || ''); if (!m) return '';
+  return m[1] === 'task' ? (task(m[2]) || {}).projectId || '' : m[1] === 'oil' ? (oilItem(m[2]) || {}).projectId || '' : m[2];
+}
 function viewNotifications() {
-  const all = S.db.notifications.filter(n => n.userId === S.me), list = UI.notif === 'unread' ? all.filter(n => !n.read) : all;
+  const all = S.db.notifications.filter(n => n.userId === S.me), f = listArea('ntf', { q: '', kind: '', project: '' }, 'at', -1);
+  const kinds = [...new Set(all.map(n => n.kind))].sort(), projs = [...new Set(all.map(notifProject).filter(Boolean))].filter(id => project(id));
+  keepIn(f, 'kind', kinds); keepIn(f, 'project', projs);
+  const base = UI.notif === 'unread' ? all.filter(n => !n.read) : all;
+  const list = sortBy(base.filter(n => qHit(f.q, [n.text, n.kind]) && (!f.kind || n.kind === f.kind) && (!f.project || notifProject(n) === f.project)), 'ntf', { at: n => n.at, kind: n => n.kind });
   return '<div class="page read"><div class="row mb"><h2 class="grow">Notifications — ' + esc(me().name) + '</h2>' +
     '<button class="btn sm ' + (UI.notif === 'unread' ? 'primary' : '') + '" data-act="notif-filter" data-s="unread">Unread ' + all.filter(n => !n.read).length + '</button><button class="btn sm ' + (UI.notif === 'all' ? 'primary' : '') + '" data-act="notif-filter" data-s="all">All ' + all.length + '</button><button class="btn sm" data-act="notif-all-read">Mark all as read</button><button class="btn sm" data-act="clear-notif-read"' + (all.some(n => n.read) ? '' : ' disabled') + ' title="Delete every read notification">Clear read</button><button class="btn sm" data-act="digest-open" title="What the Monday e-mail would contain for you">Weekly digest preview</button><button class="btn sm danger" data-act="clear-notif-all"' + (all.length ? '' : ' disabled') + ' title="Delete all your notifications">Clear all</button></div>' +
+    filterBar('ntf', fsearch('ntf.q', f.q, 'words') + fsel('ntf.kind', 'Kind', opts(kinds, f.kind, 'Any')) + fsel('ntf.project', 'Project', opts(projs.map(id => [id, pLabelLong(project(id))]).sort((a, b) => cmp(a[1], b[1])), f.project, 'Any')) +
+      fsel('ntf.sort', 'Sort', opts([['at', 'Date'], ['kind', 'Kind']], f.sort)) + '<button class="btn sm ghost" data-act="sort" data-area="ntf" data-col="' + f.sort + '" title="Reverse the order">' + (f.dir > 0 ? '▲ ascending' : '▼ descending') + '</button>', list.length, base.length) +
     '<div class="panel">' + (list.length ? list.map(n => '<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line-2);' + (n.read ? 'opacity:.65' : '') + '">' +
       '<span class="badge ' + ({ Assignment: 'b-blue', Reassignment: 'b-blue', Comment: 'b-violet', Overdue: 'b-red', OIL: 'b-mag', 'OIL target': 'b-red', 'Important change': 'b-amber', 'Date change': 'b-amber' }[n.kind] || '') + '" style="width:120px;text-align:center">' + esc(n.kind) + '</span>' +
       '<div class="grow"><a href="' + n.route + '" data-act="notif-open" data-id="' + n.id + '">' + esc(n.text) + '</a><div class="small faint">' + esc(n.at.replace('T', ' ')) + '</div></div>' +
       (n.read ? '<button class="btn sm ghost" data-act="notif-read" data-id="' + n.id + '" data-v="0">Mark unread</button>' : '<button class="btn sm" data-act="notif-read" data-id="' + n.id + '" data-v="1">Mark read</button>') + '<button class="btn sm ghost" data-act="del-notif" data-id="' + n.id + '" title="Delete this notification (Ctrl+Z brings it back)" aria-label="Delete notification">✕</button></div>').join('') : '<div class="empty">You are all caught up.</div>') + '</div></div>';
 }
 function viewTemplates() {
-  const tpl = byId(S.db.templates, UI.tpl.id), adm = canAdmin(S.me);
+  const tpl = byId(S.db.templates, UI.tpl.id), adm = canAdmin(S.me), f = listArea('tpt', { q: '', type: '', milestone: '' }, 'order');
+  keepIn(f, 'milestone', tpl.milestones.map(m => m.key));
+  const msOrder = k => tpl.milestones.findIndex(m => m.key === k);
+  const trows = sortBy(tpl.tasks.map((t, i) => ({ t, i })).filter(x => qHit(f.q, [x.t.name]) && (!f.type || x.t.type === f.type) && (!f.milestone || x.t.milestoneKey === f.milestone)), 'tpt',
+    { order: x => x.i, name: x => lc(x.t.name), type: x => x.t.type, milestone: x => msOrder(x.t.milestoneKey), offset: x => x.t.dayOffset, weight: x => -x.t.weight });
+  const tbar = filterBar('tpt', fsearch('tpt.q', f.q, 'task name') + fsel('tpt.type', 'Type', opts(['DOCUMENT', 'PHYSICAL'], f.type, 'Any')) + fsel('tpt.milestone', 'Milestone', opts(tpl.milestones.map(m => [m.key, m.name]), f.milestone, 'Any')), trows.length, tpl.tasks.length);
   return '<div class="note">Rule: a template change applies to <b>new</b> projects only. Each project keeps the snapshot (template version) it was created from; running plans never change without a coordinator decision.</div>' +
     '<div class="tabs">' + S.db.templates.map(t => '<button class="' + (t.id === tpl.id ? 'on' : '') + '" data-act="tpl" data-id="' + t.id + '">' + esc(PROJECT_TYPES[t.projectType].label) + ' <span class="faint small">v' + t.version + '</span></button>').join('') + '</div>' +
     '<div class="grid2" style="grid-template-columns:320px 1fr"><div class="panel"><div class="ph"><h3>Milestones</h3></div><table class="t"><thead><tr><th>Milestone</th><th class="r" title="Proposal relative to Planned Delivery at creation">Default offset</th></tr></thead><tbody>' +
       tpl.milestones.map(m => '<tr><td>' + esc(m.name) + '</td><td class="r num">' + (m.defOffset > 0 ? '+' : '') + m.defOffset + ' d</td></tr>').join('') + '</tbody></table></div>' +
-    '<div class="panel"><div class="ph"><h3 class="grow">Tasks</h3><span class="small faint">Σ weight ' + tpl.tasks.reduce((s, t) => s + t.weight, 0) + '</span></div><div class="tablewrap"><table class="t"><thead><tr><th>Task</th><th>Type</th><th>Linked Milestone</th><th class="r">Day Offset</th><th class="r">Weight</th></tr></thead><tbody>' +
-      tpl.tasks.map((t, i) => adm ? '<tr><td><input class="in" data-tt="name" data-i="' + i + '" value="' + esc(t.name) + '"></td><td><select class="in" data-tt="type" data-i="' + i + '">' + opts(['DOCUMENT', 'PHYSICAL'], t.type) + '</select></td><td><select class="in" data-tt="milestoneKey" data-i="' + i + '">' + opts(tpl.milestones.map(m => [m.key, m.name]), t.milestoneKey) + '</select></td><td><input class="in num" style="width:70px" data-tt="dayOffset" data-i="' + i + '" value="' + t.dayOffset + '"></td><td><input class="in num" style="width:70px" data-tt="weight" data-i="' + i + '" value="' + t.weight + '"></td></tr>'
-        : '<tr><td>' + esc(t.name) + '</td><td><span class="badge ' + (t.type === 'DOCUMENT' ? 'b-blue' : 'b-mag') + '">' + t.type + '</span></td><td class="small">' + esc((tpl.milestones.find(m => m.key === t.milestoneKey) || {}).name) + '</td><td class="r num">' + (t.dayOffset > 0 ? '+' : '') + t.dayOffset + '</td><td class="r num">' + t.weight + '</td></tr>').join('') +
+    '<div class="panel"><div class="ph"><h3 class="grow">Tasks</h3><span class="small faint">Σ weight ' + tpl.tasks.reduce((s, t) => s + t.weight, 0) + '</span></div><div class="pb" style="padding-bottom:0">' + tbar + '</div><div class="tablewrap"><table class="t"><thead><tr>' + sortTh('tpt', 'order', '#', 'r') + sortTh('tpt', 'name', 'Task') + sortTh('tpt', 'type', 'Type') + sortTh('tpt', 'milestone', 'Linked Milestone') + sortTh('tpt', 'offset', 'Day Offset', 'r') + sortTh('tpt', 'weight', 'Weight', 'r') + '</tr></thead><tbody>' +
+      (trows.length ? '' : '<tr><td colspan="6" class="empty">No task matches. Clear a filter.</td></tr>') + trows.map(({ t, i }) => adm ? '<tr><td class="r num faint">' + (i + 1) + '</td><td><input class="in" data-tt="name" data-i="' + i + '" value="' + esc(t.name) + '"></td><td><select class="in" data-tt="type" data-i="' + i + '">' + opts(['DOCUMENT', 'PHYSICAL'], t.type) + '</select></td><td><select class="in" data-tt="milestoneKey" data-i="' + i + '">' + opts(tpl.milestones.map(m => [m.key, m.name]), t.milestoneKey) + '</select></td><td><input class="in num" style="width:70px" data-tt="dayOffset" data-i="' + i + '" value="' + t.dayOffset + '"></td><td><input class="in num" style="width:70px" data-tt="weight" data-i="' + i + '" value="' + t.weight + '"></td></tr>'
+        : '<tr><td class="r num faint">' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td><span class="badge ' + (t.type === 'DOCUMENT' ? 'b-blue' : 'b-mag') + '">' + t.type + '</span></td><td class="small">' + esc((tpl.milestones.find(m => m.key === t.milestoneKey) || {}).name) + '</td><td class="r num">' + (t.dayOffset > 0 ? '+' : '') + t.dayOffset + '</td><td class="r num">' + t.weight + '</td></tr>').join('') +
     '</tbody></table></div>' + (adm ? '<div class="pb"><button class="btn primary" data-act="tpl-save" data-id="' + tpl.id + '">Save template as new version</button></div>' : '') + '</div></div>';
 }
 function refListsHtml() {
@@ -3110,6 +3169,8 @@ const ACT = {
   sort: el => { const s = UI[el.dataset.area]; if (s.sort === el.dataset.col) s.dir *= -1; else { s.sort = el.dataset.col; s.dir = 1; } render(); },
   sortdir: el => { UI[el.dataset.area].dir *= -1; render(); },
   'clear-pf': () => { Object.assign(UI.pf, { q: '', type: '', status: 'ACTIVE', lessor: '', fleet: '', location: '', coord: '', tags: [], favOnly: false, openOnly: false, ours: false }); render(); },
+  'clear-pl': () => { Object.assign(UI.pl, { q: '', ptype: '' }); render(); },
+  'clear-f': el => { const a = el.dataset.area; Object.assign(UI[a], LIST_DEF[a]); render(); },
   'clear-tx': () => { Object.assign(UI.tx, { q: '', project: '', type: '', milestone: '', assignee: '', status: 'OPEN', bucket: '', from: '', to: '' }); render(); },
   'clear-oil': () => { Object.assign(UI.oil, { q: '', category: '', status: '', ball: '', owner: '', doc: '', target: '' }); render(); },
   noop: () => {},
@@ -3187,7 +3248,7 @@ const ACT = {
   tpl: el => { UI.tpl.id = el.dataset.id; render(); },
   'tpl-save': el => {
     const tpl = byId(S.db.templates, el.dataset.id); let err = '';
-    tpl.tasks.forEach((t, i) => { const f = {}; document.querySelectorAll('[data-tt][data-i="' + i + '"]').forEach(x => f[x.dataset.tt] = x.value); const e = A.saveTemplateTask(tpl.id, i, f); if (e) err = e; tpl.version -= 1; });
+    tpl.tasks.forEach((t, i) => { const f = {}; document.querySelectorAll('[data-tt][data-i="' + i + '"]').forEach(x => f[x.dataset.tt] = x.value); if (!Object.keys(f).length) return;   const e = A.saveTemplateTask(tpl.id, i, f); if (e) err = e; tpl.version -= 1; });
     tpl.version += 1; saveDb(); done(err, 'Template saved as v' + tpl.version + '. Existing projects keep their snapshot.');
   },
   'ref-add': el => done(A.addRef(el.dataset.list, val('ref-' + el.dataset.list) || ''), 'Value added.'),
@@ -3570,7 +3631,7 @@ UI.fl = { q: '', type: '', ops: '', proj: '', sort: 'registration', dir: 1 };
 const fleetBadge = s => '<span class="badge ' + ({ IN_OPERATION: 'b-green', LEFT_FLEET: '', NOT_IN_FLEET: 'b-violet' }[s] || '') + '">' + esc(FLEET_STATUS[s] || s) + '</span>';
 const fpsStatusHtml = (a, p) => p ? typeTag(p.type) + ' ' + pStatus(p.status) : fleetBadge(a.fleetStatus);
 UI.cm = { view: 'list', q: '', type: '', where: '', acType: '', sort: 'type', dir: 1 };
-UI.pl = { q: '', ptype: '' };
+UI.pl = { q: '', ptype: '', sort: 'delivery', dir: 1 };
 UI.plan = null; UI.sync = null;
 const opsBadge = s => '<span class="badge ' + ({ 'In service': 'b-green', 'Maintenance': 'b-blue', 'AOG': 'b-red', 'Stored': '', 'Pre-induction': 'b-violet', 'Phased out': '' }[s] || '') + '">' + esc(s) + '</span>';
 const lockIco = '<span class="opf" title="Owned by the operator database. Change it there — FPS picks it up on the next sync.">🔒</span>';
@@ -3705,7 +3766,8 @@ function planRows() {
     });
     return { p, a, slots };
   }).filter(r => !q || (r.a.registration + ' ' + r.a.msn + ' ' + r.slots.map(s => s.c ? s.c.sn : '').join(' ')).toLowerCase().indexOf(q) > -1)
-    .sort((x, y) => cmp(x.p.plannedDelivery, y.p.plannedDelivery));
+    .sort((x, y) => { const k = { reg: r => lc(acName(r.a)), type: r => r.p.type, delivery: r => r.p.plannedDelivery, warn: r => -r.slots.filter(s => s.warn).length, empty: r => -r.slots.filter(s => !s.c).length, other: r => -r.slots.filter(s => s.other).length }[f.sort] || (r => r.p.plannedDelivery);
+      return f.dir * cmp(k(x), k(y)) || cmp(x.p.plannedDelivery, y.p.plannedDelivery); });
 }
 function viewPlanning() {
   const rows = planRows(), f = UI.pl;
@@ -3723,7 +3785,9 @@ function viewPlanning() {
   return '<div class="page"><div class="row mb"><h2 class="grow">Sales & Redelivery planning</h2>' + exportMenu([['plan-xlsx', 'Excel'], ['plan-pdf', 'PDF (print)'], ['plan-csv', 'CSV']]) + '</div>' +
     '<div class="note">This is a <b>plan</b>: which engine, APU and landing gear each aircraft should leave with. Changing the plan never moves a component — the actual position comes from the operator’s M&E system and is shown next to each slot (<span class="plan-else">orange</span> = on another aircraft, <span class="badge b-violet">Spare</span> = in stores). Coordinators of the project edit its plan.</div>' +
     '<div class="kpis mb"><div class="kpi"><div class="v">' + rows.length + '</div><div class="l">Aircraft in plan</div></div><div class="kpi ' + (empty ? 'amber' : '') + '"><div class="v">' + empty + '</div><div class="l">Empty slots</div></div><div class="kpi ' + (other ? 'amber' : '') + '"><div class="v">' + other + '</div><div class="l">Planned component on another aircraft</div></div><div class="kpi"><div class="v">' + spare + '</div><div class="l">Planned from stores</div></div><div class="kpi ' + (warn ? 'red' : '') + '"><div class="v">' + warn + '</div><div class="l">Ownership warnings</div></div></div>' +
-    '<div class="filters"><label class="f grow"><span>Search (registration, MSN, S/N)</span><input class="in" data-f="pl.q" value="' + esc(f.q) + '"></label>' + fsel('pl.ptype', 'Project Type', opts([['SALES', 'SALES'], ['REDELIVERY', 'REDELIVERY']], f.ptype, 'Both')) + '</div>' +
+    '<div class="filters"><label class="f grow"><span>Search (registration, MSN, S/N)</span><input class="in" data-f="pl.q" value="' + esc(f.q) + '"></label>' + fsel('pl.ptype', 'Project Type', opts([['SALES', 'SALES'], ['REDELIVERY', 'REDELIVERY']], f.ptype, 'Both')) +
+      fsel('pl.sort', 'Sort', opts([['delivery', 'Planned delivery'], ['reg', 'Registration'], ['type', 'Project Type'], ['warn', 'Most warnings first'], ['empty', 'Most empty slots first'], ['other', 'Most components on other aircraft first']], f.sort)) +
+      '<button class="btn sm ghost" data-act="sort" data-area="pl" data-col="' + f.sort + '" title="Reverse the order">' + (f.dir > 0 ? '▲' : '▼') + '</button><button class="btn sm ghost" data-act="clear-pl">Clear filters</button></div>' +
     '<div class="panel tablewrap" style="max-height:none"><table class="t plan">' + '<thead>' + head1 + head2 + '</thead><tbody>' + (body || '<tr><td colspan="14" class="empty">No active Sales or Redelivery project in progress.</td></tr>') + '</tbody></table></div>' +
     '<div class="small faint mt">Columns are fixed for everyone (no personal column layouts). Only started (IN PROGRESS) projects have a plan in the sample; a new plan starts empty.</div></div>';
 }
@@ -4684,7 +4748,7 @@ function docRight(p, node, base) {
   const findings = nodeOil(p, node), files = S.db.files.filter(f => f.projectId === p.id && f.docNode && (!node || f.docNode === node || (sec && docs.some(d => d.code === f.docNode))) && (!cp || f.shared));
   const crumbs = '<div class="crumbs small">' + lnk(base.replace(/\/$/, ''), esc(pLabel(p))) + (item ? ' › ' + lnk(base + encodeURIComponent(item.sec), esc(secLabel(secOf(p, item.sec)))) : '') + (node ? ' › <b>' + esc(sec ? secLabel(sec) : docCodeLabel(item.code)) + '</b>' : '') + '</div>';
   const head = '<div class="row wrap mb">' + typeTag(p.type) + '<h3 class="grow">' + esc(node ? nodeName(p, node) : pLabelLong(p)) + '</h3>' +
-    docXlsxButtons(p) + (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="dc-raise" data-pid="' + p.id + '" data-node="' + esc(node) + '">+ Raise finding here</button>' : '') +
+    docXlsxButtons(p, node) + (canCreateOil(S.me, p) ? '<button class="btn primary" data-act="dc-raise" data-pid="' + p.id + '" data-node="' + esc(node) + '">+ Raise finding here</button>' : '') +
     '<button class="btn" data-act="dc-findings" data-pid="' + p.id + '" data-node="' + esc(node) + '">Show in OIL</button></div>';
   return crumbs + head + (cp ? '' : lockNote(p)) + docSummary(p, node, docs, findings) + (node ? docTable(p, node, docs) : docSecTable(p, base)) + docFindings(p, node, findings) + docFiles(p, node, files);
 }
@@ -4709,8 +4773,22 @@ function docSecTable(p, base) {
       return '<tr class="click" data-act="go" data-href="' + base + encodeURIComponent(s.key) + '" data-ctx="doc" data-pid="' + p.id + '" data-node="' + esc(s.key) + '"><td><b>' + esc(secLabel(s)) + '</b></td><td class="r num">' + ds.length + '</td>' + (cp ? '' : DOC_STATUS.map(st => '<td class="r num">' + (ds.filter(d => d.st === st).length || '<span class="faint">0</span>') + '</td>').join('')) + '<td class="r num">' + (oil.filter(o => codes.has(o.docCode)).length || '<span class="faint">0</span>') + '</td></tr>'; }).join('') +
     '</tbody></table></div>';
 }
-function docTable(p, node, docs) {
+function docFiltered(p, node) {
+  const cp = isCp(S.me), f = listArea('pdc', { q: '', st: '', sh: '', resp: '', cat: '', oil: '' }, 'code'), all = nodeDocs(p, node), oil = projOil(p.id).filter(o => o.docCode && isOpenOil(o));
+  const nOil = d => oil.filter(o => o.docCode === d.code).length;
+  const rows = sortBy(all.filter(d => qHit(f.q, [docCodeLabel(d.code), d.text, cp ? '' : d.note]) && (cp || ((!f.st || d.st === f.st) && (!f.sh || (f.sh === '+') === !!d.sh) &&
+      (!f.resp || (f.resp === '__none' ? !docResp(d) : docResp(d) === f.resp)))) && (!f.cat || d.cat === f.cat) && (!f.oil || (f.oil === 'yes') === nOil(d) > 0)), 'pdc',
+    { code: d => d.code, text: d => lc(d.text), st: d => DOC_STATUS.indexOf(d.st), resp: d => lc(uname(docResp(d)) || '~'), cat: d => lc(d.cat), oil: d => -nOil(d) });
+  return { rows, all };
+}
+function docTable(p, node, docsAll) {
   const cp = isCp(S.me), man = canManageBible(S.me, p), sec = secOf(p, node), oil = projOil(p.id).filter(o => o.docCode);
+  const F = listArea('pdc', { q: '', st: '', sh: '', resp: '', cat: '', oil: '' }, 'code'), resps = [...new Set(docsAll.map(docResp).filter(Boolean))], cats = [...new Set(docsAll.map(d => d.cat).filter(Boolean))].sort();
+  if (F.resp !== '__none') keepIn(F, 'resp', resps); keepIn(F, 'cat', cats);
+  const { rows: docs } = docFiltered(p, node);
+  const bar = docsAll.length > 1 ? filterBar('pdc', fsearch('pdc.q', F.q, 'code, words' + (cp ? '' : ' or note')) + (cp ? '' : fsel('pdc.st', 'Status', opts(DOC_STATUS, F.st, 'Any')) + fsel('pdc.sh', 'Shared', opts([['+', 'Shared (+)'], ['-', 'Not shared (−)']], F.sh, 'Any')) +
+      fsel('pdc.resp', 'Responsible', opt('', 'Anyone', F.resp) + opt('__none', '— nobody —', F.resp) + resps.map(u => [u, uname(u)]).sort((a, b) => cmp(a[1], b[1])).map(x => opt(x[0], x[1], F.resp)).join(''))) +
+    fsel('pdc.cat', 'OIL category', opts(cats, F.cat, 'Any')) + fsel('pdc.oil', 'Open findings', opts([['yes', 'With open findings'], ['no', 'None']], F.oil, 'Any')), docs.length, docsAll.length) : '';
   const rows = docs.map(d => {
     const t = docTask(d), ed = canEditDoc(S.me, d), n = oil.filter(o => o.docCode === d.code && isOpenOil(o)).length, dis = ed ? '' : ' disabled';
     return '<tr data-ctx="doc" data-pid="' + p.id + '" data-node="' + esc(d.code) + '"' + (UI.dc.sel[d.id] ? ' class="ticked"' : '') + '>' + (cp ? '' : '<td class="c"><input type="checkbox" data-act-change="dc-tick" data-id="' + d.id + '"' + (UI.dc.sel[d.id] ? ' checked' : '') + ' aria-label="Tick ' + esc(docCodeLabel(d.code)) + '"></td>') + '<td class="num"><a href="#" data-act="go" data-href="' + docBase(p) + encodeURIComponent(d.code) + '"><b>' + esc(docCodeLabel(d.code)) + '</b></a></td><td>' + esc(d.text) + '</td>' +
@@ -4723,12 +4801,12 @@ function docTable(p, node, docs) {
   }).join('');
   const add = man && sec ? '<div class="row wrap mt"><input class="in" id="dc-new-code" style="width:110px" value="' + esc(nextDocCode(p, node)) + '" aria-label="Code"><input class="in grow" id="dc-new-text" placeholder="New item in ' + esc(secLabel(sec)) + ' (Enter)"><button class="btn sm" data-act="dc-add" data-pid="' + p.id + '" data-sec="' + esc(node) + '">Add item</button><span class="small faint">Only this aircraft changes; the template stays as it is.</span></div>' : '';
   return '<div class="panel mb"><div class="ph"><h4 class="grow">Documents</h4>' + (cp ? '<span class="small faint">Statuses are internal and not shown to the counterparty.</span>' : '<span class="small faint">' + DOC_STATUS.join(' · ') + ' · + / − shared</span>') + '</div><div class="pb">' +
-    (cp ? '' : docBulkBar(p, docs)) + '<div class="tablewrap" style="max-height:none"><table class="t"><thead><tr>' + (cp ? '' : '<th class="c"><input type="checkbox" data-act-change="dc-tick-all" data-pid="' + p.id + '" data-node="' + esc(node) + '" title="Tick every item of this branch"' + (docs.length && docs.every(d => UI.dc.sel[d.id]) ? ' checked' : '') + ' aria-label="Tick all items of this branch"></th>') + '<th>Code</th><th>Document</th>' + (cp ? '' : '<th>Status</th><th title="Shared with the counterparty">+/−</th><th>Task / responsible</th><th>Note</th>') + '<th>OIL category</th><th class="r">Open findings</th>' + (man ? '<th></th>' : '') + '</tr></thead><tbody>' + (rows || '<tr><td colspan="10" class="empty">No item in this branch.</td></tr>') + '</tbody></table></div>' + add + '</div></div>';
+    (cp ? '' : docBulkBar(p, docs, node)) + bar + '<div class="tablewrap" style="max-height:none"><table class="t"><thead><tr>' + (cp ? '' : '<th class="c"><input type="checkbox" data-act-change="dc-tick-all" data-pid="' + p.id + '" data-node="' + esc(node) + '" title="Tick every item listed"' + (docs.length && docs.every(d => UI.dc.sel[d.id]) ? ' checked' : '') + ' aria-label="Tick all items listed"></th>') + sortTh('pdc', 'code', 'Code') + sortTh('pdc', 'text', 'Document') + (cp ? '' : sortTh('pdc', 'st', 'Status') + '<th title="Shared with the counterparty">+/−</th>' + sortTh('pdc', 'resp', 'Task / responsible') + '<th>Note</th>') + sortTh('pdc', 'cat', 'OIL category') + sortTh('pdc', 'oil', 'Open findings', 'r') + (man ? '<th></th>' : '') + '</tr></thead><tbody>' + (rows || '<tr><td colspan="10" class="empty">' + (docsAll.length ? 'No item matches. Clear a filter.' : 'No item in this branch.') + '</td></tr>') + '</tbody></table></div>' + add + '</div></div>';
 }
-function docBulkBar(p, docs) {
+function docBulkBar(p, docs, node) {
   const ids = docs.filter(d => UI.dc.sel[d.id]).map(d => d.id); if (!ids.length) return '';
-  return '<div class="bulkbar mb"><b>' + ids.length + ' ticked</b><span class="row"><span class="small">Status</span>' + DOC_STATUS.map(s => '<button class="btn sm" data-act="dc-bulk" data-k="st" data-v="' + s + '" data-pid="' + p.id + '">' + s + '</button>').join('') + '</span>' +
-    '<span class="row"><span class="small">Shared</span><button class="btn sm" data-act="dc-bulk" data-k="sh" data-v="1" data-pid="' + p.id + '" title="Mark shared with the counterparty">+</button><button class="btn sm" data-act="dc-bulk" data-k="sh" data-v="0" data-pid="' + p.id + '" title="Mark not shared">−</button></span>' +
+  return '<div class="bulkbar mb"><b>' + ids.length + ' ticked</b><span class="row"><span class="small">Status</span>' + DOC_STATUS.map(s => '<button class="btn sm" data-act="dc-bulk" data-k="st" data-v="' + s + '" data-pid="' + p.id + '" data-node="' + esc(node) + '">' + s + '</button>').join('') + '</span>' +
+    '<span class="row"><span class="small">Shared</span><button class="btn sm" data-act="dc-bulk" data-k="sh" data-v="1" data-pid="' + p.id + '" data-node="' + esc(node) + '" title="Mark shared with the counterparty">+</button><button class="btn sm" data-act="dc-bulk" data-k="sh" data-v="0" data-pid="' + p.id + '" data-node="' + esc(node) + '" title="Mark not shared">−</button></span>' +
     '<button class="btn sm ghost" data-act="dc-unsel">Clear ticks</button></div>';
 }
 function docFindings(p, node, list) {
@@ -4785,7 +4863,7 @@ function copyText(s) {
 Object.assign(ACT, {
   'dc-tog': (el, ev) => { ev.stopPropagation(); UI.dc.open[el.dataset.k] = el.dataset.open !== '1'; render(); },
   'dc-bulk': el => {
-    const k = el.dataset.k, v = k === 'sh' ? el.dataset.v === '1' : el.dataset.v, ds = projDocs(el.dataset.pid).filter(d => UI.dc.sel[d.id]);
+    const k = el.dataset.k, v = k === 'sh' ? el.dataset.v === '1' : el.dataset.v, ds = (el.dataset.node != null ? docFiltered(project(el.dataset.pid), el.dataset.node).rows : projDocs(el.dataset.pid)).filter(d => UI.dc.sel[d.id]);
     let ok = 0; const bad = [];
     ds.forEach(d => { const e = A.setDoc(d.id, k, v); if (e) bad.push(docCodeLabel(d.code) + ': ' + e); else ok++; });
     render(); toast(ok + ' item(s) set to ' + (k === 'sh' ? (v ? 'shared (+)' : 'not shared (−)') : v) + (bad.length ? '; ' + bad.length + ' skipped — ' + bad.slice(0, 2).join(' · ') + (bad.length > 2 ? ' …' : '') : '') + '. Ctrl+Z undoes all.', !!bad.length && !ok);
@@ -4810,7 +4888,7 @@ Object.assign(ACT, {
 });
 Object.assign(CHG, {
   'dc-tick': el => { UI.dc.sel[el.dataset.id] = el.checked; render(); },
-  'dc-tick-all': el => { nodeDocs(project(el.dataset.pid), el.dataset.node).forEach(d => { UI.dc.sel[d.id] = el.checked; }); render(); },
+  'dc-tick-all': el => { docFiltered(project(el.dataset.pid), el.dataset.node).rows.forEach(d => { UI.dc.sel[d.id] = el.checked; }); render(); },
   'dc-set': el => { const k = el.dataset.k; done(A.setDoc(el.dataset.id, k, el.value), k === 'st' ? 'Status → ' + el.value + '.' : ''); if (k !== 'st') render(); },
   'dc-hist': el => { UI.dc.hist = el.checked; render(); },
   'dc-upload': el => { const f = el.files[0]; if (!f) return; const p = project(el.dataset.pid);
@@ -5192,8 +5270,14 @@ function ximpModal() {
 }
 Object.assign(MODALS, { ximp: ximpModal });
 const DOC_XCOLS = ['Code', 'Section', 'Description', 'Status', 'Shared (+/−)', 'Responsible', 'Task', 'Open findings'];
-function docSheet(p) {
+function docExportList(p, node) {
+  const f = UI.pdc; if (!node || !f || !Object.keys(LIST_DEF.pdc || {}).some(k => f[k])) return null;
+  return docFiltered(p, node).rows;
+}
+function docSheet(p, list) {
   const cp = isCp(S.me), oil = projOil(p.id).filter(o => o.docCode && isOpenOil(o));
+  if (list) { const secs = new Map((p.bibleSecs || []).map(s => [s.key, s])); return [cp ? ['Code', 'Section', 'Description'] : DOC_XCOLS].concat(list.map(d => { const base = [docCodeLabel(d.code), secLabel(secs.get(d.sec) || { key: d.sec, title: '' }), d.text];
+    return cp ? base : base.concat([d.st, d.sh ? '+' : '−', uname(docResp(d)) || '', d.taskId && task(d.taskId) ? task(d.taskId).name : '', oil.filter(o => o.docCode === d.code).length]); })); }
   const head = cp ? ['Code', 'Section', 'Description'] : DOC_XCOLS;
   const rows = [];
   (p.bibleSecs || []).forEach(s => projDocs(p.id).filter(d => d.sec === s.key).forEach(d => {
@@ -5226,9 +5310,9 @@ function docImportPlan(p, rows) {
   });
   return { rows: out, skips };
 }
-function docXlsxButtons(p) {
-  const imp = !isCp(S.me) && isActiveProject(p) && projDocs(p.id).some(d => canEditDoc(S.me, d));
-  return exportMenu([['doc-xlsx-out', 'Excel', 'data-pid="' + p.id + '"'], ['doc-pdf', 'PDF (print)', 'data-pid="' + p.id + '"']], 'The whole index of ' + esc(pLabel(p)) + '.') +
+function docXlsxButtons(p, node) {
+  const imp = !isCp(S.me) && isActiveProject(p) && projDocs(p.id).some(d => canEditDoc(S.me, d)), fl = docExportList(p, node), a = 'data-pid="' + p.id + '" data-node="' + esc(node || '') + '"';
+  return exportMenu([['doc-xlsx-out', 'Excel', a], ['doc-pdf', 'PDF (print)', a]], fl ? 'The ' + fl.length + ' item(s) listed with the filters of this branch (clear the filters for the whole index).' : 'The whole index of ' + esc(pLabel(p)) + '.') +
     (imp ? '<label class="btn" title="Read Status and Shared back from an exported file">Import Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="doc-xlsx-in" data-pid="' + p.id + '"></label>' : '');
 }
 const mxCellName = v => String(v || '').split(' · ')[0].replace(/\s*✓\s*$/, '').trim();
@@ -5347,7 +5431,7 @@ Object.assign(ACT, {
     const w = UI.ximp; if (!w) return;
     const res = XIMP_APPLY[w.kind](w); UI.ximp = null; UI.modal = null; render(); toast(res);
   },
-  'doc-xlsx-out': el => { const p = project(el.dataset.pid); xlsxDownload('FPS_documents_' + xlsxSafe(pLabel(p)) + '.xlsx', [['Documents', docSheet(p), isCp(S.me) ? [14, 34, 70] : [14, 34, 70, 11, 12, 20, 34, 13]]]); },
+  'doc-xlsx-out': el => { const p = project(el.dataset.pid); xlsxDownload('FPS_documents_' + xlsxSafe(pLabel(p)) + '.xlsx', [['Documents', docSheet(p, docExportList(p, el.dataset.node)), isCp(S.me) ? [14, 34, 70] : [14, 34, 70, 11, 12, 20, 34, 13]]]); },
   'cl-xlsx-out': el => { const cl = checklist(el.dataset.cl), p = project(cl.projectId); xlsxDownload('FPS_checklist_' + xlsxSafe(pLabel(p) + '_' + cl.name) + '.xlsx', [['Checklist', clSheet(cl), [10, 26, 50]]]); },
   'ac-xlsx': () => xlsxDownload('FPS_acceptance_scenarios_v' + S.db.meta.demoVersion + '.xlsx', [['Acceptance', [['ID', 'Scenario and expected result', 'How to try in the demo', 'Status', 'Tested by', 'Date', 'Notes']].concat(ACCEPTANCE.map((c, i) => [acId(i), c[0].replace(/<[^>]+>/g, ''), c[2], '', '', '', ''])), [8, 90, 34, 12, 16, 12, 40]]]),
   'st-cl-xlsx-out': () => { const t = curCl(); xlsxDownload('FPS_checklist_template_' + xlsxSafe(t.name) + '.xlsx', [['Template', clTplSheet(t), [30, 60]]]); },
@@ -5602,13 +5686,8 @@ function exportMenu(items, note, label, small, left) {
     items.map(it => '<button class="btn ghost" data-act="' + it[0] + '" ' + (it[2] || '') + '>' + it[1] + '</button>').join('') +
     (note ? '<div class="small faint">' + note + '</div>' : '') + '</div></details>';
 }
-UI.hist = { range: 'ALL' };
-const histRangeLabel = () => ({ ALL: 'All changes', 30: 'Last 30 days', 90: 'Last 90 days' }[UI.hist.range]);
-function histAoa(p) {
-  const from = UI.hist.range === 'ALL' ? '' : addDays(S.today, -(+UI.hist.range));
-  return [['When', 'Who', 'What changed']].concat(S.db.activity.filter(a => a.projectId === p.id && a.at.slice(0, 10) >= from).sort((a, b) => b.at.localeCompare(a.at)).map(a => [a.at.replace('T', ' '), uname(a.userId), a.text]));
-}
-Object.assign(CHG, { 'hist-range': el => { UI.hist.range = el.value; } });
+const histRangeLabel = () => { const f = UI.phi || { range: 'ALL' }; return ({ ALL: 'All changes', 30: 'Last 30 days', 90: 'Last 90 days' }[f.range]) + (f.who ? ' · by ' + uname(f.who) : '') + (f.topic ? ' · about ' + f.topic : '') + (f.q ? ' · “' + f.q + '”' : ''); };
+function histAoa(p) { return [['When', 'Who', 'About', 'What changed']].concat(histRows(p).map(a => [a.at.replace('T', ' '), uname(a.userId), actTopic(a.text), a.text])); }
 function aoaPdf(title, sub, sections, landscape) {
   printHtml(title + ' — ' + S.today, '<h1>' + esc(title) + '</h1><div class="m">FPS — Fleet Project System · ' + fmtDate(S.today) + ' · prepared by ' + esc(uname(S.me)) + (sub ? '<br>' + esc(sub) : '') + '</div>' +
     sections.map(([h, aoa]) => (h ? '<h2>' + esc(h) + '</h2>' : '') + repTable(aoa[0].map(c => esc(String(c))), aoa.slice(1).map(r => r.map(c => esc(c == null ? '' : String(c)).replace(/\n/g, '<br>'))), 'Nothing to show.')).join(''),
@@ -5647,12 +5726,12 @@ Object.assign(ACT, {
   'oil-exp-xlsx': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } XLSX.writeFile(oilWorkbook(x.list), 'FPS_OIL_' + exportLabel(x.scope, x.pid || el.dataset.id) + '_' + (el.dataset.ft === 'PHYSICAL' ? 'physical' : 'document') + '_' + S.today + '.xlsx'); toast(x.list.length + ' finding(s) exported.'); },
   'oil-exp-zip': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } exportZip(x.list, x.scope, el.dataset.id).then(() => toast(x.list.length + ' finding(s) exported with their photos.')); },
   'oil-exp-pdf': el => { const x = oilExportScope(el); if (!x.list.length) { toast('No finding to export.', true); return; } exportPdf(x.list, x.scope, el.dataset.id); },
-  'hist-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_history_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', [['Project history', histAoa(p), [17, 22, 100]]]); },
+  'hist-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_history_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', [['Project history', histAoa(p), [17, 22, 16, 100]]]); },
   'hist-pdf': el => { const p = project(el.dataset.id); aoaPdf('Project history — ' + pLabelLong(p), histRangeLabel() + ' · ' + (histAoa(p).length - 1) + ' change(s), newest first.', [['', histAoa(p)]]); },
   'status-xlsx': el => { const p = project(el.dataset.id); xlsxDownload('FPS_status_report_' + xlsxSafe(pLabel(p)) + '_' + S.today + '.xlsx', statusReportSheets(p)); },
   'cp-pf-xlsx': () => xlsxDownload('FPS_shared_projects_' + S.today + '.xlsx', [['Projects', cpReportSheet(cpReportRows()), [12, 12, 9, 12, 13, 13, 9, 13, 11, 11, 10, 10, 10]], ['About', [['FPS shared projects report'], ['Date', S.today], ['Prepared by', uname(S.me) + ' (' + user(S.me).org + ')'], ['Filters', cpFilterText()]], [14, 80]]]),
   'cp-pf-pdf': () => aoaPdf('Shared projects report', cpFilterText(), [['', cpReportSheet(cpReportRows())]], true),
-  'doc-pdf': el => { const p = project(el.dataset.pid); aoaPdf('Document index — ' + pLabelLong(p), p.bibleName || '', [['', docSheet(p)]], !isCp(S.me)); },
+  'doc-pdf': el => { const p = project(el.dataset.pid); aoaPdf('Document index — ' + pLabelLong(p), p.bibleName || '', [['', docSheet(p, docExportList(p, el.dataset.node))]], !isCp(S.me)); },
   'cl-pdf': el => { const cl = checklist(el.dataset.cl), p = project(cl.projectId), aoa = clSheet(cl).map(r => r.slice(1)); aoaPdf('Checklist — ' + cl.name, pLabelLong(p) + ' · ' + cl.findingType, [['', aoa]], aoa[0].length > 5); },
   'plan-xlsx': () => xlsxDownload('FPS_sales_redelivery_plan_' + S.today + '.xlsx', [['Plan', planAoa(), [12, 9, 12, 12, 13].concat(POSITIONS.map(() => [16, 18, 16]).flat())]]),
   'plan-pdf': () => aoaPdf('Sales & Redelivery plan', 'Planned components per aircraft; actual positions come from the operator’s M&E data.', [['', planAoa()]], true),
@@ -5809,7 +5888,11 @@ function clDrop(rows, from, to) {
   rows.splice(at, 0, ...blk); return true;
 }
 function stUsers() {
-  const orgs = S.db.refs.counterparties;
+  const orgs = S.db.refs.counterparties, f = listArea('usr', { q: '', kind: '', org: '' }, 'kind');
+  const openOf = u => u.kind === 'COUNTERPARTY' ? -1 : S.db.tasks.filter(t => t.assigneeId === u.id && t.status === 'OPEN' && isActiveProject(project(t.projectId))).length;
+  const coordOf = u => u.kind === 'COUNTERPARTY' ? -1 : S.db.projects.filter(p => isActiveProject(p) && isCoordinator(u.id, p)).length;
+  const rows = sortBy(S.db.users.filter(u => qHit(f.q, [u.name, u.role, u.org]) && (!f.kind || u.kind === f.kind) && (!f.org || u.org === f.org)), 'usr',
+    { kind: u => PERSPECTIVES.findIndex(k => k[0] === u.kind) + lc(u.name), name: u => lc(u.name), role: u => lc(u.role), org: u => lc(u.org || '~'), open: u => -openOf(u), coord: u => -coordOf(u) });
   const row = u => {
     const open = S.db.tasks.filter(t => t.assigneeId === u.id && t.status === 'OPEN' && isActiveProject(project(t.projectId))).length;
     const coord = S.db.projects.filter(p => isActiveProject(p) && isCoordinator(u.id, p)).length;
@@ -5819,8 +5902,9 @@ function stUsers() {
       '<td class="r num">' + (u.kind === 'COUNTERPARTY' ? '—' : open) + '</td><td class="r num">' + (u.kind === 'COUNTERPARTY' ? '—' : coord) + '</td></tr>';
   };
   return '<div class="note">Manager: every screen plus Workload, Productivity and Settings. User: every screen except those three. Counterparty: a person of a lessor, buyer or manufacturer — sees only the projects shared with its organisation. The top strip switches perspective and person in the demo; the real system takes them from the sign-in.</div>' +
-    '<div class="panel"><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Perspective</th><th>Organisation</th><th class="r">Open tasks</th><th class="r">Coordinates</th></tr></thead><tbody>' +
-    PERSPECTIVES.map(k => S.db.users.filter(u => u.kind === k[0]).map(row).join('')).join('') + '</tbody></table>' +
+    filterBar('usr', fsearch('usr.q', f.q, 'name or role') + fsel('usr.kind', 'Perspective', opts(PERSPECTIVES, f.kind, 'Any')) + fsel('usr.org', 'Organisation', opts(orgs.map(o => [o[0], o[0]]), f.org, 'Any')), rows.length, S.db.users.length) +
+    '<div class="panel"><table class="t"><thead><tr>' + sortTh('usr', 'name', 'Name') + sortTh('usr', 'role', 'Role') + sortTh('usr', 'kind', 'Perspective') + sortTh('usr', 'org', 'Organisation') + sortTh('usr', 'open', 'Open tasks', 'r') + sortTh('usr', 'coord', 'Coordinates', 'r') + '</tr></thead><tbody>' +
+    (rows.length ? rows.map(row).join('') : '<tr><td colspan="6" class="empty">No user matches. Clear a filter.</td></tr>') + '</tbody></table>' +
     '<div class="pb"><div class="row wrap"><label class="f grow"><span>Name</span><input class="in" id="st-u-name" data-enter="st-u-add"></label><label class="f grow"><span>Role</span><input class="in" id="st-u-role" data-enter="st-u-add"></label>' +
     '<label class="f"><span>Perspective</span><select class="in" id="st-u-kind">' + opts(PERSPECTIVES, 'USER') + '</select></label>' +
     '<label class="f"><span>Organisation (counterparty only)</span><select class="in" id="st-u-org">' + opts(orgs.map(o => [o[0], o[0]]), '', '—') + '</select></label><button class="btn primary" data-act="st-u-add">Add user</button></div></div></div>';
