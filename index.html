@@ -1135,6 +1135,12 @@ details.dd.l .ddm{left:0;right:auto}
 details.dd .ddm .small .switch{display:flex;margin:3px 0}
 .mxtick{display:inline-flex;margin-right:6px;vertical-align:middle;cursor:pointer}.mxtick input{width:14px;height:14px;accent-color:var(--blue)}
 table.mx th.ticked{box-shadow:inset 0 -3px 0 var(--blue)}
+.tgbox{border:1px dashed var(--line);border-radius:var(--r-s);padding:8px}
+.tgbox.dropat,.tn.dropat{background:var(--blue-2);outline:2px dashed var(--blue)}
+button.lnk{background:none;border:0;cursor:pointer;padding:0 0 0 2px;color:inherit;font:inherit}
+.cltree .tn.sec .btn.sm{padding:0 5px;min-height:0;height:20px}
+.cltree a.tn{text-decoration:none;color:inherit}
+select[data-act-change="cl-group"]{min-width:150px}
 
 </style>
 </head>
@@ -1432,7 +1438,7 @@ function buildSeed() {
   const pick = a => a[Math.floor(rnd() * a.length)];
   const today = todayISO();
   const db = {
-    meta: { schema: 8, app: 'FPS — Fleet Project System', demoVersion: '1.7.0', supportedVersion: '1.7.0', generatedAt: today },
+    meta: { schema: 9, app: 'FPS — Fleet Project System', demoVersion: '1.7.0', supportedVersion: '1.7.0', generatedAt: today },
     users: users(), refs: referenceData(), templates: templates(),
     prefs: {}, projects: [], milestones: [], tasks: [], oil: [], comments: [], files: [], notes: [], notifications: [], activity: [],
     seq: { project: 0, milestone: 0, task: 0, oil: 0, comment: 0, file: 0, note: 0, notification: 0, activity: 0, oilItemNo: 1000 }
@@ -1610,7 +1616,7 @@ const S = { db: null, me: 'u1', today: todayISO() };
 function loadDb() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 8) { S.db = db; return; } }
+    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 9) { S.db = db; return; } }
   } catch (e) {   }
   S.db = buildSeed(); saveDb();
 }
@@ -2730,7 +2736,9 @@ const SCHEMA = {
   oil: ['Open Item List — physical and document findings. Not part of Workload.', [['id / itemNo', 'string / int', 'Item No is the human reference'], ['projectId', 'FK → projects', ''], ['findingType', 'enum', 'DOCUMENT · PHYSICAL'], ['category', 'string', 'From OIL category list'], ['reference / partNo / serialNo / zone', 'string', 'Traceability'], ['finding / response', 'text', 'Raised finding and counterparty remark'], ['status', 'enum', 'OPEN · PENDING · CLOSED · EXCEPTION'], ['counterpartyStatus', 'enum', 'OPEN · CLOSED · ACCEPTED'], ['ballInCourt', 'enum', 'INTERNAL · COUNTERPARTY · NONE'], ['raisedBy / raisedByUserId / ownerId', 'enum / FK / FK', ''], ['raisedDate / targetDate / closedDate', 'date', ''], ['targetAlert', 'string', 'Target date + SOON / PAST of the last target notice, so each is sent once'], ['exceptionNote', 'text', 'Required for EXCEPTION'], ['taskId / milestoneId', 'FK', 'Optional link; milestone = gate (TA)'], ['docCode', 'string', 'Document index item or section the finding is about (e.g. B001A, F005#2, C)'], ['photos[]', 'name, art, by, at', 'Photo file names (the demo draws a stand-in picture; the real system stores the file)']]],
   aircraft: ['Fleet register — a copy of the operator’s master data, refreshed by the sync. Key: MSN.', [['id', 'string', 'Primary key'], ['msn', 'string', 'Unique key used by sync and import — never duplicated'], ['registration / aircraftType / fleet / aoc / lessor / base', 'string', 'Operator-owned (read-only in FPS)'], ['fleetStatus', 'enum', 'FPS-owned: IN_OPERATION · LEFT_FLEET · NOT_IN_FLEET — applies when no project is open'], ['opStatus', 'enum', 'In service · Maintenance · AOG · Stored · Pre-induction · Phased out'], ['fh / fc / mfgYear', 'number', 'Operator-owned'], ['source', 'enum', 'OPERATOR · FPS (created by a project before the operator record exists)'], ['syncedAt', 'datetime', 'Last refresh from the operator'], ['fpsNote', 'text', 'FPS-owned — the sync never overwrites it']]],
   components: ['Engines, APUs, landing gears. Actual position = installedOn (single source of truth, from the operator M&E system).', [['id', 'string', 'Primary key'], ['type', 'enum', 'ENGINE · APU · NLG · MLG'], ['pn / sn', 'string', 'Part and serial number'], ['fits', 'string[]', 'Aircraft types it may be installed on'], ['owner / isLeased', 'string / bool', 'Owner (operator or a lessor)'], ['installedOn', '{aircraftId, position} | null', 'null = spare in stores'], ['tsn / csn', 'number', 'Time / cycles since new'], ['history[]', 'at, text', 'Movements']]],
-  checklists: ['Project checklists. Marks + − ? ! per mark column; an item can link to an OIL finding.', [['id / projectId / name', '', ''], ['templateId / findingType', 'FK / enum', 'Template used (empty = blank or Excel import); DOCUMENT or PHYSICAL'], ['cols[]', 'id, name, cp', 'Mark columns; cp = reserved for the counterparty'], ['cpVisible', 'bool', 'The counterparty sees it (when the project is shared) and fills in only its own column'], ['rows[]', 'type head|item, text, marks{col:mark}, note, cpNote, oilId', 'A flat list; items belong to the heading above them']]],
+  checklists: ['Project checklists. Marks + − ? ! per mark column; an item can link to an OIL finding.', [['id / projectId / name', '', ''], ['templateId / findingType', 'FK / enum', 'Template used (empty = blank or Excel import); DOCUMENT or PHYSICAL'], ['cols[]', 'id, name, cp', 'Mark columns; cp = reserved for the counterparty'], ['cpVisible', 'bool', 'The counterparty sees it (when the project is shared) and fills in only its own column'], ['rows[]', 'type head|item, text, marks{col:mark}, note, cpNote, oilId', 'A flat list; items belong to the heading above them'], ['groupId', 'FK → clGroups', 'Empty = Ungrouped']]],
+  clGroups: ['Checklist groups of a project, shared by everyone on it.', [['id / projectId / name', '', 'A checklist is in one group or Ungrouped']]],
+  clTplGroups: ['Groups of checklist templates kept by managers; adding a group to a project makes one checklist per template.', [['id / name', '', ''], ['tplIds[]', 'FK → clTemplates', 'A template can be in several groups']]],
   docs: ['Document index of each aircraft (copied from a Bible template). Status per item; weight only through the linked task.', [['id / projectId', '', ''], ['sec / code / text', 'string', 'Section key (F#n = engine n), item code (F005#2), description'], ['st', 'enum', 'MISSING · RECEIVED · REVIEWED · N/A'], ['sh', 'bool', 'Shared +/− flag'], ['taskId', 'FK → tasks', 'DOCUMENT task covering the item (template × project type link); empty = taskless'], ['uid', 'FK → users', 'Responsible of a taskless item (no weight)'], ['note / cat', 'text / string', 'Note; OIL category used when a finding is raised on it']]],
   bibleTemplates: ['Named document-index templates kept by managers.', [['id / name / desc / version', '', ''], ['sections[]', 'key, title, perEngine, items[code, text]', 'perEngine = repeated for each engine'], ['links', '{ projectType: { code: task name } }', 'Item ↔ task link for each (template × project type) pair; {n} = engine number']]],
   comments: ['Comments on tasks and OIL items.', [['id', 'string', ''], ['entity / entityId', 'enum / FK', 'task · oil'], ['userId', 'FK → users', 'Empty = counterparty message'], ['text / at', 'text / datetime', '']]],
@@ -3341,7 +3349,7 @@ function extendSeed(db, rnd) {
   const today = db.meta.generatedAt, pick = a => a[Math.floor(rnd() * a.length)];
   const sid = (k, pre) => { db.seq[k] = (db.seq[k] || 0) + 1; return pre + db.seq[k]; };
   const syncedAt = addDays(today, -1) + 'T06:15';
-  db.meta.schema = 8;
+  db.meta.schema = 9;
   Object.assign(db, { aircraft: [], components: [], salesPlan: {}, checklists: [], docs: [], clTemplates: clTemplatesSeed() });
   db.sync = { source: 'Operator fleet & M&E database (simulated)', schedule: 'Automatic every 15 minutes', lastSyncAt: syncedAt, runs: [] };
   const mkAc = o => { const a = Object.assign({ id: sid('aircraft', 'ac'), source: 'OPERATOR', syncedAt, fpsNote: '' }, o); db.aircraft.push(a); return a; };
@@ -3412,6 +3420,13 @@ function extendSeed(db, rnd) {
   db.salesPlan[fpb.id].MLG_LH = spMlg738.id;
   db.salesPlan[fpk.id].ENG2 = spEng738.id;
   seedChecklistsAndDocs(db, rnd, sid);
+  db.clTplGroups = [{ id: 'tg1', name: 'Document checklists', tplIds: ['clt1'] }, { id: 'tg2', name: 'Physical inspection', tplIds: ['clt2', 'clt3'] }];
+  db.clGroups = [];
+  db.projects.forEach(p => ['DOCUMENT', 'PHYSICAL'].forEach(ft => {
+    const cls = db.checklists.filter(c => c.projectId === p.id && c.findingType === ft); if (!cls.length) return;
+    const g = { id: sid('clgroup', 'g'), projectId: p.id, name: ft === 'DOCUMENT' ? 'Document checklists' : 'Physical inspection' }; db.clGroups.push(g);
+    cls.forEach(c => { c.groupId = g.id; });
+  }));
 }
 const aircraft = id => byId(S.db.aircraft, id);
 const component = id => byId(S.db.components, id);
@@ -3929,22 +3944,71 @@ function mxKey(ev) {
   }
   mxSetCursor(r, c); render(); return true;
 }
-UI.cl = { q: '', mark: '', tpl: 'clt1', ft: 'DOCUMENT' };
+UI.cl = { q: '', mark: '', tpl: 'clt1', ft: 'DOCUMENT', open: {} };
 const cpCol = c => !!(c && c.cp);
 const clVisibleTo = (uid, cl) => { const p = project(cl.projectId); return !isCp(uid) ? canSeeProject(uid, p) : !!cl.cpVisible && cpSees(uid, p); };
 const canMarkCol = (uid, cl, col) => { const p = project(cl.projectId); if (!p || isClosedProject(p) || !col) return false;
   if (isCp(uid)) return cpCol(col) && cl.cpVisible && cpSees(uid, p);
   return canEditChecklist(uid, p) && !(cpCol(col) && cl.cpVisible); };
+const clGroups = pid => (S.db.clGroups || []).filter(g => g.projectId === pid);
+function clTree(p, list, cl, base, ed) {
+  const cp = isCp(S.me), groups = clGroups(p.id);
+  const item = c => '<a class="tn item clitem' + (cl && c.id === cl.id ? ' on' : '') + '" href="' + base + c.id + '"' + (ed ? ' draggable="true" data-drag="cl" data-id="' + c.id + '"' : '') + ' data-ctx="cl" data-pid="' + p.id + '" data-clid="' + c.id + '" title="' + esc(c.name) + (ed ? ' — drag onto a group to move it' : '') + '">' +
+    '<i class="sdot ' + (c.findingType === 'PHYSICAL' ? 's-RECEIVED' : 's-REVIEWED') + '" title="' + c.findingType.toLowerCase() + '"></i><span class="grow tx">' + esc(c.name) + '</span>' + (c.cpVisible && !cp ? '<span title="Visible to the counterparty">👁</span>' : '') + '</a>';
+  const sec = (g, items) => { const k = g ? g.id : '_', open = UI.cl.open[k] !== false;
+    return '<div class="tn sec" data-act="clg-tog" data-k="' + k + '" data-cldrop="' + (g ? g.id : '') + '" data-pid="' + p.id + '" role="treeitem" aria-expanded="' + open + '"><span class="car" aria-hidden="true">' + (open ? '▾' : '▸') + '</span><span class="grow tx">' + esc(g ? g.name : 'Ungrouped') + '</span><span class="small faint num">' + items.length + '</span>' +
+      (g && ed ? '<button class="btn sm ghost" data-act="clg-ren" data-id="' + g.id + '" title="Rename group" aria-label="Rename group">✎</button><button class="btn sm ghost" data-act="clg-del" data-id="' + g.id + '" title="Delete group (its checklists become Ungrouped)" aria-label="Delete group">✕</button>' : '') + '</div>' + (open ? items.map(item).join('') : ''); };
+  let h = groups.map(g => { const items = list.filter(c => c.groupId === g.id); return cp && !items.length ? '' : sec(g, items); }).join('');
+  const loose = list.filter(c => !c.groupId || !groups.some(g => g.id === c.groupId)); if (loose.length || ed) h += sec(null, loose);
+  return '<div class="panel sidelist dctree cltree"><div class="ph"><h4 class="grow">Checklists</h4><span class="small faint">' + list.length + '</span></div><div class="pb"><div class="tree" role="tree">' + (h || '<div class="faint small">No checklist yet.</div>') + '</div>' +
+    (ed ? '<div class="row mt"><input class="in sm grow" id="clg-new-name" placeholder="New group (Enter)" aria-label="New group name"><button class="btn sm" data-act="clg-new" data-pid="' + p.id + '">+ Group</button></div><div class="small faint mt">Drag a checklist onto a group, or use Group on the checklist or right-click.</div>' : '') + '</div></div>';
+}
+function clMoveTo(clId, gid) {
+  const cl = checklist(clId), p = project(cl.projectId); if (!canEditChecklist(S.me, p)) { toast('Coordinators and people with a task on ' + pLabel(p) + ' group its checklists.', true); return; }
+  if ((cl.groupId || '') === (gid || '')) return;
+  const g = gid ? byId(S.db.clGroups, gid) : null; cl.groupId = g ? g.id : '';
+  logAct(p.id, 'Checklist “' + cl.name + '” moved to ' + (g ? 'group “' + g.name + '”' : 'Ungrouped') + '.'); saveDb(); render(); toast('“' + cl.name + '” → ' + (g ? g.name : 'Ungrouped') + '. Ctrl+Z undoes.');
+}
+function clCtxOpen(ev, el) {
+  const cl = checklist(el.dataset.clid), p = project(el.dataset.pid); if (!cl || !p) return;
+  CTX = { kind: 'cl', pid: p.id, clid: cl.id };
+  const ed = !isCp(S.me) && canEditChecklist(S.me, p), m = document.createElement('div'); m.id = 'ctxmenu'; m.className = 'ctxmenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = '<div class="ctxh small faint">' + esc(cl.name) + '</div><div class="ctxsub"><span class="small faint">Move to group</span>' +
+    clGroups(p.id).map(g => '<button role="menuitem" data-act="ctx-clmove" data-g="' + g.id + '"' + (ed && cl.groupId !== g.id ? '' : ' disabled') + '>' + esc(g.name) + '</button>').join('') +
+    '<button role="menuitem" data-act="ctx-clmove" data-g=""' + (ed && cl.groupId ? '' : ' disabled') + '>Ungrouped</button></div>';
+  document.body.appendChild(m);
+  const W = window.innerWidth, H = window.innerHeight, r = m.getBoundingClientRect();
+  m.style.left = Math.min(ev.clientX, W - r.width - 6) + 'px'; m.style.top = Math.min(ev.clientY, H - r.height - 6) + 'px';
+  const f = m.querySelector('button:not([disabled])'); if (f) f.focus();
+}
+UI.clga = null;
+function clgaDefaults(pid, gid) { const g = byId(S.db.clTplGroups, gid), sel = {}; (g ? g.tplIds : []).forEach(id => { sel[id] = !S.db.checklists.some(c => c.projectId === pid && c.templateId === id); }); return sel; }
+function clgaModal() {
+  const w = UI.clga, p = project(w.pid), G = S.db.clTplGroups || [], g = byId(G, w.gid) || G[0];
+  const tpls = (g ? g.tplIds : []).map(id => byId(S.db.clTemplates, id)).filter(Boolean), n = tpls.filter(t => w.sel[t.id]).length;
+  const body = '<label class="f"><span>Template group</span><select class="in" data-act-change="clga-g">' + opts(G.map(x => [x.id, x.name + ' (' + x.tplIds.length + ')']), g ? g.id : '') + '</select></label>' +
+    '<div class="small faint mt mb">One checklist per ticked template, named after it, in the group “' + esc(g ? g.name : '') + '” of ' + esc(pLabel(p)) + ' (made if missing). Templates already used on this aircraft start unticked.</div>' +
+    (tpls.length ? '<div class="col" style="gap:6px">' + tpls.map(t => { const used = S.db.checklists.some(c => c.projectId === p.id && c.templateId === t.id);
+      return '<label class="switch"><input type="checkbox" data-act-change="clga-t" data-id="' + t.id + '"' + (w.sel[t.id] ? ' checked' : '') + '><span>' + esc(t.name) + ' <span class="small faint">' + t.findingType.toLowerCase() + ' · ' + t.rows.filter(r => r.type === 'item').length + ' items</span>' + (used ? ' <span class="badge b-amber">already in project</span>' : '') + '</span></label>'; }).join('') + '</div>'
+      : '<div class="empty">This group has no template yet (Settings › Checklist templates).</div>');
+  return modalShell('Add group of checklists — ' + esc(pLabel(p)), body, '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="clga-apply"' + (n ? '' : ' disabled') + '>Add ' + n + ' checklist(s)</button>');
+}
+Object.assign(MODALS, { clga: clgaModal });
+let clDrag = null;
+document.addEventListener('dragstart', ev => { const g = ev.target.closest && ev.target.closest('[data-drag="cl"]'); if (!g) return; clDrag = g.dataset.id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', clDrag); });
+document.addEventListener('dragover', ev => { if (!clDrag) return; const t = ev.target.closest && ev.target.closest('[data-cldrop]'); document.querySelectorAll('.tn.dropat').forEach(x => x !== t && x.classList.remove('dropat')); if (!t) return; ev.preventDefault(); t.classList.add('dropat'); });
+document.addEventListener('drop', ev => { if (!clDrag) return; const t = ev.target.closest && ev.target.closest('[data-cldrop]'), id = clDrag; clDrag = null; if (!t) return; ev.preventDefault(); ACT['cl-move']({ dataset: { id, g: t.dataset.cldrop } }); });
+document.addEventListener('dragend', () => { clDrag = null; document.querySelectorAll('.tn.dropat').forEach(x => x.classList.remove('dropat')); });
 function checklistPanel(p, clId, base) {
   const cp = isCp(S.me), list = S.db.checklists.filter(c => c.projectId === p.id && clVisibleTo(S.me, c));
   const cl = checklist(clId) && list.indexOf(checklist(clId)) > -1 ? checklist(clId) : list[0], ed = !cp && canEditChecklist(S.me, p), f = UI.cl;
-  const tabs = '<div class="row wrap mb">' + list.map(c => '<a class="chip ' + (cl && c.id === cl.id ? 'on' : '') + '" href="' + base + c.id + '">' + esc(c.name) + (c.cpVisible && !cp ? ' <span title="Visible to the counterparty">👁</span>' : '') + '</a>').join('') + '</div>';
+  const tree = clTree(p, list, cl, base, ed), wrap = right => '<div class="split dcsplit clsplit">' + tree + '<div>' + right + '</div></div>';
   const create = ed ? '<div class="panel mb"><div class="pb"><div class="row wrap"><label class="f"><span>Start from</span><select class="in" data-f="cl.tpl">' + opt('blank', '— Blank checklist —', f.tpl) + opts(S.db.clTemplates.map(t => [t.id, t.name + ' (' + t.findingType.toLowerCase() + ')']), f.tpl) + '</select></label>' +
       (f.tpl === 'blank' ? '<label class="f"><span>Finding type</span><select class="in" data-f="cl.ft">' + opts(['DOCUMENT', 'PHYSICAL'], f.ft) + '</select></label>' : '') +
-      '<label class="f grow"><span>New checklist name (Enter)</span><input class="in" id="cl-new-name" placeholder="e.g. Records audit — visit 2"></label><button class="btn primary" data-act="cl-create" data-pid="' + p.id + '">+ New checklist</button></div>' +
+      '<label class="f grow"><span>New checklist name (Enter)</span><input class="in" id="cl-new-name" placeholder="e.g. Records audit — visit 2"></label><button class="btn primary" data-act="cl-create" data-pid="' + p.id + '">+ New checklist</button>' + ((S.db.clTplGroups || []).length ? '<button class="btn" data-act="clga-open" data-pid="' + p.id + '" title="Several checklists from a template group in one step">+ Add group of checklists</button>' : '') + '</div>' +
       '<div class="row wrap mt small"><span class="faint">Or import the items from Excel (columns <b>Section</b> and <b>Item</b>):</span><label class="btn sm">Import Excel / CSV…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="cl-import" data-pid="' + p.id + '"></label><button class="btn sm ghost" data-act="cl-xlsx-tpl">Download the Section + Item template</button><span class="faint">The name above is used; empty = the file name.</span></div></div></div>'
     : cp ? '' : '<div class="lock mb">🔒 Coordinators and users with a task on ' + esc(pLabel(p)) + ' fill in its checklists' + (isClosedProject(p) ? ' (project ' + p.status + ' — read-only)' : '') + '.</div>';
-  if (!cl) return tabs + create + '<div class="empty panel">' + (cp ? 'No checklist of ' + esc(pLabel(p)) + ' is visible to you.' : 'No checklist yet for ' + esc(pLabel(p)) + '.') + '</div>';
+  if (!cl) return wrap(create + '<div class="empty panel">' + (cp ? 'No checklist of ' + esc(pLabel(p)) + ' is visible to you.' : 'No checklist yet for ' + esc(pLabel(p)) + '.') + '</div>');
   const q = f.q.trim().toLowerCase(), showCpNote = !!cl.cpVisible;
   const visible = row => row.type === 'head' || ((!q || (row.text + ' ' + (cp ? '' : row.note) + ' ' + (row.cpNote || '')).toLowerCase().indexOf(q) > -1) && (!f.mark || cl.cols.some(c => row.marks[c.id] === f.mark)));
   let head = null; const out = [];
@@ -3960,14 +4024,15 @@ function checklistPanel(p, clId, base) {
       (cp ? '' : '<td>' + (o ? '<a href="#" data-act="open-oil" data-id="' + o.id + '">#' + o.itemNo + '</a> ' + oilStatus(o.status) : ed ? '<button class="btn sm ' + (bad ? 'primary' : 'ghost') + '" data-act="cl-oil" data-cl="' + cl.id + '" data-row="' + row.id + '"' + (canOil ? '' : ' disabled title="Raising a finding needs a coordinator of the project"') + '>Raise OIL</button>' : '') + '</td>') + '</tr>';
   }).join('');
   const share = ed ? '<button class="btn sm ' + (cl.cpVisible ? 'primary' : '') + '" data-act="cl-cpvis" data-cl="' + cl.id + '" title="' + (p.counterparty ? 'The counterparty sees it only while the project is shared with it' : 'Set the counterparty of the project first') + '">' + (cl.cpVisible ? '👁 Visible to ' + esc(p.counterparty || 'counterparty') : 'Make visible to the counterparty') + '</button>' : '';
-  return tabs + create +
-    '<div class="panel"><div class="ph"><h3 class="grow">' + esc(cl.name) + '</h3>' + clXlsxButtons(cl, p) + share + '<span class="small faint">' + esc(cl.findingType) + ' · created ' + fmtDate(cl.at) + ' by ' + esc(uname(cl.createdBy)) + '</span></div>' +
+  const grpSel = ed ? '<label class="row small" title="Group of this checklist">Group <select class="in sm" data-act-change="cl-group" data-cl="' + cl.id + '">' + opt('', 'Ungrouped', cl.groupId || '') + clGroups(p.id).map(g => opt(g.id, g.name, cl.groupId || '')).join('') + '</select></label>' : '';
+  return wrap(create +
+    '<div class="panel"><div class="ph"><h3 class="grow">' + esc(cl.name) + '</h3>' + grpSel + clXlsxButtons(cl, p) + share + '<span class="small faint">' + esc(cl.findingType) + ' · created ' + fmtDate(cl.at) + ' by ' + esc(uname(cl.createdBy)) + '</span></div>' +
     (cl.cpVisible && !cp && !p.shared ? '<div class="caution" style="margin:10px 14px 0">The project itself is not shared with ' + esc(p.counterparty || 'a counterparty') + ' yet, so they cannot see this checklist. Share the project on its Main information tab.</div>' : '') +
     (cp ? '<div class="note" style="margin:10px 14px 0">Shared by ' + esc(uname(cl.createdBy)) + '. You mark and note only in the highlighted column. Findings are raised on the OIL screen.</div>' : '') +
     '<div class="pb"><div class="row wrap mb"><label class="f grow"><span>Search items</span><input class="in" data-f="cl.q" value="' + esc(f.q) + '"></label>' + fsel('cl.mark', 'Show mark', opts(MARKS.map(m => [m, m + '  ' + MARK_INFO[m]]), f.mark, 'All')) + '</div>' +
     '<table class="t cl"><thead><tr><th>Item</th>' + cl.cols.map(c => '<th class="c' + (cpCol(c) ? ' cpcol' : '') + '">' + esc(c.name) + (cpCol(c) && cl.cpVisible ? '<div class="small faint">counterparty</div>' : '') + '</th>').join('') + (cp ? '' : '<th>Note</th>') + (showCpNote ? '<th class="cpcol">Counterparty note</th>' : '') + (cp ? '' : '<th>OIL</th>') + '</tr></thead><tbody>' + (rowsHtml || '<tr><td colspan="' + ncol + '" class="empty">No item matches.</td></tr>') + '</tbody></table>' +
     (ed ? '<div class="grid3 mt"><div class="row"><input class="in" id="cl-new-head" placeholder="New heading (Enter)"><button class="btn sm" data-act="cl-add-head" data-cl="' + cl.id + '">Add</button></div><div class="row"><input class="in" id="cl-new-item" placeholder="New item under the last heading (Ctrl+Enter)"><button class="btn sm" data-act="cl-add-item" data-cl="' + cl.id + '">Add</button></div><div class="row"><input class="in" id="cl-new-col" placeholder="New mark column, e.g. Re-check (Enter)"><button class="btn sm" data-act="cl-add-col" data-cl="' + cl.id + '">Add</button></div></div>' : '') +
-    '</div></div>';
+    '</div></div>');
 }
 function clRowsFromSheet(rows) {
   if (!rows.length) return { err: 'The sheet is empty.' };
@@ -3987,7 +4052,7 @@ UI.pal = { q: '', i: 0 };
 let PAL_ITEMS = [];
 function palSearch(q) {
   q = q.trim().toLowerCase(); const out = [];
-  if (!q) return [{ t: 'Type a registration, MSN, component S/N, OIL number (#1012) or a screen name', sub: 'Example: XX-FPA · 8011 · P602 · #1015 · matrix', go: null }];
+  if (!q) return [{ t: 'Type a registration, MSN, OIL number (#1012), document code, task, finding or checklist words, component S/N or a screen name', sub: 'Example: XX-FPA · 8011 · #1015 · B004 · back-to-birth · walk-around · matrix', go: null }];
   const num = q.replace(/^#/, ''), cp = isCp(S.me);
   S.db.oil.filter(o => String(o.itemNo) === num && canSeeProject(S.me, project(o.projectId))).forEach(o => out.push({ k: 'OIL', t: 'OIL #' + o.itemNo + ' · ' + o.category, sub: pLabel(project(o.projectId)) + ' · ' + o.status + ' · ' + o.reference, go: () => { UI.modal = { kind: 'oil', id: o.id }; renderModal(); } }));
   S.db.aircraft.filter(a => (a.registration || '').toLowerCase().indexOf(q) > -1 || a.msn.indexOf(num) === 0).slice(0, 8).forEach(a => {
@@ -4000,9 +4065,17 @@ function palSearch(q) {
     const pl = planIndex().get(c.id);
     out.push({ k: 'Component', t: c.type + ' ' + c.pn + ' · S/N ' + c.sn, sub: 'Installed: ' + compWhere(c) + (pl ? ' · planned for ' + acName(aircraft(pl.acId)) + ' ' + posInfo(pl.pos).short : '') + ' · ' + c.owner, go: () => { UI.modal = { kind: 'cmp', id: c.id }; if (route().page !== 'components') { UI.keepModal = true; location.hash = '#/app/components'; } else renderModal(); } });
   });
+  const more = [], has = s => String(s || '').toLowerCase().indexOf(q) > -1, live = p => p && isActiveProject(p) && canSeeProject(S.me, p);
+  if (!cp && q.length >= 3) S.db.tasks.filter(t => has(t.name) && live(project(t.projectId))).slice(0, 5).forEach(t => more.push({ k: 'Task', t: t.name, sub: pLabel(project(t.projectId)) + ' · ' + (t.assigneeId ? uname(t.assigneeId) : 'Unassigned') + ' · ' + t.status + (t.dueDate ? ' · due ' + fmtDate(t.dueDate) : ''), go: () => { UI.modal = { kind: 'task', id: t.id }; renderModal(); } }));
+  if (q.length >= 3 || /^[a-j]\d/.test(q)) S.db.docs.filter(d => (docCodeLabel(d.code).toLowerCase().indexOf(q) === 0 || (q.length >= 3 && has(d.text))) && live(project(d.projectId))).slice(0, 6).forEach(d => { const p = project(d.projectId);
+    more.push({ k: 'Document', t: docCodeLabel(d.code) + ' · ' + d.text, sub: pLabel(p) + (cp ? '' : ' · ' + d.st), go: () => { location.hash = '#/app/project/' + p.id + '/documents/' + encodeURIComponent(d.code); } }); });
+  if (q.length >= 3) S.db.oil.filter(o => [o.finding, o.reference, o.partNo, o.serialNo, o.response].some(has) && canSeeProject(S.me, project(o.projectId))).slice(0, 5).forEach(o => more.push({ k: 'Finding', t: '#' + o.itemNo + ' · ' + o.finding.slice(0, 80), sub: pLabel(project(o.projectId)) + ' · ' + o.findingType.toLowerCase() + ' · ' + o.status, go: () => { UI.modal = { kind: 'oil', id: o.id }; renderModal(); } }));
+  if (q.length >= 3) S.db.checklists.filter(c => canSeeProject(S.me, project(c.projectId)) && clVisibleTo(S.me, c) && (has(c.name) || c.rows.some(r => has(r.text)))).slice(0, 5).forEach(c => { const p = project(c.projectId), hit = has(c.name) ? null : c.rows.find(r => has(r.text));
+    more.push({ k: 'Checklist', t: c.name + (hit ? ' › ' + hit.text : ''), sub: pLabel(p) + ' · ' + c.findingType.toLowerCase() + ' checklist', go: () => { if (hit) UI.cl.q = hit.text; location.hash = '#/app/project/' + p.id + '/checklists/' + c.id; } }); });
+  out.push(...more);
   DEMO_NAV.filter(n => screenAllowed(n[0], S.me) && (n[1].toLowerCase().indexOf(q) > -1 || n[0].indexOf(q) > -1)).forEach(n => out.push({ k: 'Screen', t: n[1], sub: 'Open screen', go: () => { location.hash = '#/app/' + n[0]; } }));
   GUIDE.filter(g => g.title.toLowerCase().indexOf(q) > -1).slice(0, 4).forEach(g => out.push({ k: 'Guide', t: g.title, sub: 'Guide chapter', go: () => { location.hash = '#/guide/' + g.id; } }));
-  return out.length ? out.slice(0, 14) : [{ t: 'Nothing found for “' + q + '”', sub: 'Search covers aircraft, projects, components, OIL numbers, screens' + (GUIDE.length ? ' and guide chapters.' : '.'), go: null }];
+  return out.length ? out.slice(0, 20) : [{ t: 'Nothing found for “' + q + '”', sub: 'Search covers aircraft, projects, ' + (cp ? '' : 'tasks, components, ') + 'document items, findings, checklists, screens' + (GUIDE.length ? ' and guide chapters.' : '.'), go: null }];
 }
 function palList() {
   PAL_ITEMS = palSearch(UI.pal.q); UI.pal.i = Math.min(UI.pal.i, PAL_ITEMS.length - 1);
@@ -4051,6 +4124,41 @@ Object.assign(ACT, {
   'mx-tsort': () => { UI.mx.tsort = UI.mx.tsort === 'count' ? 'name' : 'count'; render(); },
   'mx-csv': () => { downloadText('FPS_task_distribution_' + UI.mx.type + '_' + S.today + '.csv', mxAoa().map(r => r.map(csvQ).join(';')).join('\r\n')); },
   'cl-mark': el => { const { cl, row, p } = clRow(el), col = cl.cols.find(c => c.id === el.dataset.col); if (!canMarkCol(S.me, cl, col)) { toast(isCp(S.me) ? 'You mark only in your own column.' : cpCol(col) && cl.cpVisible ? 'The counterparty fills in this column.' : 'Only coordinators and users with a task on ' + pLabel(p) + ' can fill in its checklists.', true); return; } const m = row.marks[el.dataset.col] || '−'; row.marks[el.dataset.col] = MARKS[(MARKS.indexOf(m) + 1) % MARKS.length]; saveDb(); render(); },
+  'clga-open': el => { const p = project(el.dataset.pid); if (!clGuard(p)) return; const g = (S.db.clTplGroups || [])[0]; UI.clga = { pid: p.id, gid: g ? g.id : '', sel: clgaDefaults(p.id, g ? g.id : '') }; UI.modal = { kind: 'clga' }; renderModal(); },
+  'clga-apply': () => {
+    const w = UI.clga, p = project(w.pid); if (!clGuard(p)) return; const tg = byId(S.db.clTplGroups, w.gid); if (!tg) return;
+    const tpls = tg.tplIds.map(id => byId(S.db.clTemplates, id)).filter(t => t && w.sel[t.id]); if (!tpls.length) return;
+    S.db.clGroups = S.db.clGroups || [];
+    let g = clGroups(p.id).find(x => x.name.toLowerCase() === tg.name.toLowerCase()); if (!g) { g = { id: nidp('clgroup', 'g'), projectId: p.id, name: tg.name }; S.db.clGroups.push(g); }
+    let first = null;
+    tpls.forEach(t => { const names = S.db.checklists.filter(c => c.projectId === p.id).map(c => c.name); let name = t.name, k = 2; while (names.indexOf(name) > -1) name = t.name + ' (' + (k++) + ')';
+      const cl = newChecklist(S.db, nidp, t, p.id, name, S.me, null); cl.at = S.today; cl.groupId = g.id; first = first || cl; });
+    logAct(p.id, tpls.length + ' checklist(s) added from the template group “' + tg.name + '”: ' + tpls.map(t => t.name).join(', ') + '.'); saveDb();
+    UI.modal = null; UI.clga = null; UI.cl.open[g.id] = true; location.hash = '#/app/project/' + p.id + '/checklists/' + first.id; render(); toast(tpls.length + ' checklist(s) added to “' + g.name + '”. Ctrl+Z undoes.');
+  },
+  'clg-new': el => {
+    const p = project(el.dataset.pid); if (!clGuard(p)) return;
+    const name = (val('clg-new-name') || '').trim(); if (!name) { toast('Give the group a name.', true); return; }
+    if (clGroups(p.id).some(g => g.name.toLowerCase() === name.toLowerCase())) { toast('There is already a group “' + name + '”.', true); return; }
+    S.db.clGroups = S.db.clGroups || []; S.db.clGroups.push({ id: nidp('clgroup', 'g'), projectId: p.id, name });
+    logAct(p.id, 'Checklist group “' + name + '” created.'); saveDb(); render(); toast('Group “' + name + '” created. Drag checklists onto it.');
+  },
+  'clg-ren': (el, ev) => {
+    if (ev) ev.preventDefault(); const g = byId(S.db.clGroups, el.dataset.id), p = project(g.projectId); if (!clGuard(p)) return;
+    const name = (prompt('Rename the group “' + g.name + '”:', g.name) || '').trim(); if (!name || name === g.name) return;
+    if (clGroups(p.id).some(x => x !== g && x.name.toLowerCase() === name.toLowerCase())) { toast('There is already a group “' + name + '”.', true); return; }
+    logAct(p.id, 'Checklist group “' + g.name + '” renamed to “' + name + '”.'); g.name = name; saveDb(); render();
+  },
+  'clg-del': (el, ev) => {
+    if (ev) ev.preventDefault(); const g = byId(S.db.clGroups, el.dataset.id), p = project(g.projectId); if (!clGuard(p)) return;
+    const n = S.db.checklists.filter(c => c.groupId === g.id).length;
+    if (!confirm('Delete the group “' + g.name + '”?' + (n ? ' Its ' + n + ' checklist(s) stay and become Ungrouped.' : ''))) return;
+    S.db.checklists.forEach(c => { if (c.groupId === g.id) c.groupId = ''; }); S.db.clGroups = S.db.clGroups.filter(x => x !== g);
+    logAct(p.id, 'Checklist group “' + g.name + '” deleted.'); saveDb(); render(); toast('Group deleted. Ctrl+Z brings it back.');
+  },
+  'clg-tog': (el, ev) => { if (ev) { ev.preventDefault(); ev.stopPropagation(); } UI.cl.open[el.dataset.k] = UI.cl.open[el.dataset.k] === false; render(); },
+  'cl-move': el => clMoveTo(el.dataset.id, el.dataset.g),
+  'ctx-clmove': el => { const c = CTX; ctxClose(); if (c) clMoveTo(c.clid, el.dataset.g); },
   'cl-create': el => {
     const p = project(el.dataset.pid); if (!clGuard(p)) return;
     const name = (val('cl-new-name') || '').trim(); if (!name) { toast('Give the checklist a name.', true); return; }
@@ -4087,6 +4195,9 @@ Object.assign(ACT, {
   palette: () => openPalette()
 });
 Object.assign(CHG, {
+  'cl-group': el => clMoveTo(el.dataset.cl, el.value),
+  'clga-g': el => { UI.clga.gid = el.value; UI.clga.sel = clgaDefaults(UI.clga.pid, el.value); renderModal(); },
+  'clga-t': el => { UI.clga.sel[el.dataset.id] = el.checked; renderModal(); },
   'mx-tick': el => { UI.mx.sel[el.dataset.id] = el.checked; render(); },
   'mx-tick-all': el => { mxModel().cols.forEach(p => { UI.mx.sel[p.id] = el.checked; }); render(); },
   'mx-exp': el => { UI.mx.exp[el.dataset.k] = el.checked; },
@@ -4136,7 +4247,7 @@ document.addEventListener('keydown', ev => {
     if (ev.key === 'Enter') { ev.preventDefault(); palGo(UI.pal.i); }
     return;
   }
-  const btnFor = { 'cl-new-name': ['cl-create', false], 'cl-new-head': ['cl-add-head', false], 'cl-new-col': ['cl-add-col', false], 'dc-new-text': ['dc-add', false], 'cl-new-item': ['cl-add-item', true] }[t.id];
+  const btnFor = { 'clg-new-name': ['clg-new', false], 'cl-new-name': ['cl-create', false], 'cl-new-head': ['cl-add-head', false], 'cl-new-col': ['cl-add-col', false], 'dc-new-text': ['dc-add', false], 'cl-new-item': ['cl-add-item', true] }[t.id];
   if (btnFor && ev.key === 'Enter' && (btnFor[1] ? mod : !mod)) { ev.preventDefault(); const b = t.parentElement.querySelector('[data-act="' + btnFor[0] + '"]'); if (b) b.click(); return; }
   if (t.id === 'ac-note' && ev.key === 'Enter' && mod) { ev.preventDefault(); const b = document.querySelector('[data-act="ac-note"]'); if (b) b.click(); return; }
   if (!typing && mod && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); undoStep(-1); return; }
@@ -4637,6 +4748,7 @@ const docBase = p => '#/app/project/' + p.id + '/documents/';
 let CTX = null;
 function ctxClose() { const m = document.getElementById('ctxmenu'); if (m) m.remove(); CTX = null; }
 function ctxOpen(ev, el) {
+  if (el.dataset.ctx === 'cl') { clCtxOpen(ev, el); return; }
   const p = project(el.dataset.pid); if (!p) return;
   const node = el.dataset.node || '', kind = el.dataset.ctx, d = node && !isSecNode(p, node) ? docOf(p.id, node) : null;
   CTX = { pid: p.id, node, kind, tid: el.dataset.tid || '', fid: el.dataset.fid || '' };
@@ -5635,13 +5747,21 @@ function stChecklists() {
   if (!t) return '<div class="empty">No checklist template yet.</div>';
   UI.st.cl = t.id; const hasCp = t.cols.some(c => c.cp);
   const list = '<div class="panel"><div class="ph"><h3 class="grow">Checklist templates</h3></div><div class="pb col" style="gap:4px">' +
-    T.map(x => '<button class="btn ' + (x.id === t.id ? 'primary' : 'ghost') + '" style="justify-content:space-between;text-align:left" data-act="st-cl" data-id="' + x.id + '"><span>' + esc(x.name) + '</span><span class="small">' + x.findingType.toLowerCase() + '</span></button>').join('') +
+    T.map(x => '<button class="btn ' + (x.id === t.id ? 'primary' : 'ghost') + '" style="justify-content:space-between;text-align:left" data-act="st-cl" data-id="' + x.id + '" draggable="true" data-drag="clt" title="Drag onto a template group to add it"><span>' + esc(x.name) + '</span><span class="small">' + x.findingType.toLowerCase() + '</span></button>').join('') +
     '<div class="row mt"><input class="in grow" id="st-cl-newname" placeholder="New template name — Enter" data-enter="st-cl-new"><button class="btn sm" data-act="st-cl-new">New</button></div>' +
     '<div class="row mt"><button class="btn sm" data-act="st-cl-copy">Copy</button>' + (T.length > 1 ? '<button class="btn sm danger" data-act="st-cl-del">Delete</button>' : '') + '</div>' +
     '<div class="row wrap mt">' + exportMenu([['st-cl-xlsx-out', 'Excel'], ['st-cl-pdf', 'PDF (print)']], 'Section + Item of “' + esc(t.name) + '”.', '', true, true) + '<label class="btn sm" title="A new template from an Excel file with the columns Section and Item">New from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="new"></label><label class="btn sm" title="Replace the rows of “' + esc(t.name) + '” with the file">Replace from Excel…<input type="file" hidden accept=".xlsx,.xls,.csv" data-act-change="st-cl-xlsx-in" data-mode="replace"></label></div>' +
     '<div class="small faint mt">Users start a checklist from one of these, from a blank list or from an Excel file (Section + Item). Checklists already made keep their own rows.</div></div></div>';
+  const TG = S.db.clTplGroups || [];
+  const groups = '<div class="panel mt"><div class="ph"><h3 class="grow">Template groups</h3></div><div class="pb col" style="gap:8px">' +
+    TG.map(g => '<div class="tgbox" data-tgdrop="' + g.id + '"><div class="row"><input class="in sm grow b" data-act-change="st-tg-name" data-id="' + g.id + '" value="' + esc(g.name) + '" aria-label="Group name"><button class="btn sm ghost" data-act="st-tg-del" data-id="' + g.id + '" title="Delete the group (templates stay)" aria-label="Delete group">✕</button></div>' +
+      '<div class="row wrap mt" style="gap:4px">' + (g.tplIds.map(id => byId(T, id)).filter(Boolean).map(x => '<span class="badge">' + esc(x.name) + ' <button class="lnk" data-act="st-tg-rm" data-id="' + g.id + '" data-t="' + x.id + '" title="Remove from the group" aria-label="Remove">✕</button></span>').join('') || '<span class="small faint">Empty — drag templates here</span>') + '</div>' +
+      '<select class="in sm mt" data-act-change="st-tg-add" data-id="' + g.id + '" aria-label="Add a template to the group">' + opt('', '+ add template…', '') + T.filter(x => g.tplIds.indexOf(x.id) < 0).map(x => opt(x.id, x.name, '')).join('') + '</select></div>').join('') +
+    '<div class="row"><input class="in sm grow" id="st-tg-newname" placeholder="New group — Enter" data-enter="st-tg-new"><button class="btn sm" data-act="st-tg-new">New</button></div>' +
+    '<div class="small faint">A group adds several checklists to a project in one step (Checklists tab › Add group of checklists). A template can be in several groups.</div></div></div>';
   const ed = '<div class="panel"><div class="pb"><div class="row wrap"><label class="f grow"><span>Name</span><input class="in" data-act-change="st-cl-name" value="' + esc(t.name) + '"></label>' +
     '<label class="f"><span>Findings raised from it</span><select class="in" data-act-change="st-cl-ft">' + opts(['DOCUMENT', 'PHYSICAL'], t.findingType) + '</select></label></div>' +
+    (TG.length ? '<div class="row wrap small mt"><span class="faint">In groups:</span>' + TG.map(g => '<label class="switch"><input type="checkbox" data-act-change="st-tg-mem" data-id="' + g.id + '"' + (g.tplIds.indexOf(t.id) > -1 ? ' checked' : '') + '><span>' + esc(g.name) + '</span></label>').join('') + '</div>' : '') +
     '<div class="small faint">Mark columns: ' + t.cols.map(c => '<span class="badge' + (c.cp ? ' b-violet' : '') + '">' + esc(c.name) + '</span>').join(' ') + '</div>' +
     '<label class="switch mt"><input type="checkbox" data-act-change="st-cl-cp"' + (hasCp ? ' checked' : '') + '><span>Reserve a column for the counterparty (it marks and notes only there)</span></label></div>' +
     '<div class="small faint" style="padding:0 14px 6px">Drag a row by ⠿ or use ↑ ↓ to move it; a section moves with its items. “Section” moves an item to the end of another section.</div>' +
@@ -5654,7 +5774,7 @@ function stChecklists() {
       '<button class="btn sm ghost" data-act="st-cl-del-row" data-i="' + i + '" aria-label="Remove row">✕</button></td></tr>'; }).join('') + '</tbody></table>' +
     '<div class="pb"><div class="row"><input class="in grow" id="st-cl-head" placeholder="New section — Enter adds" data-enter="st-cl-add-head"><button class="btn sm" data-act="st-cl-add-head">Add section</button></div>' +
     '<div class="row mt"><textarea class="in grow" id="st-cl-item" rows="1" placeholder="New item under the last section — Ctrl+Enter adds" data-enter-mod="st-cl-add-item"></textarea><button class="btn sm" data-act="st-cl-add-item">Add item</button></div></div></div>';
-  return '<div class="grid2" style="grid-template-columns:300px 1fr;align-items:start">' + list + ed + '</div>';
+  return '<div class="grid2" style="grid-template-columns:300px 1fr;align-items:start"><div>' + list + groups + '</div>' + ed + '</div>';
 }
 const curCl = () => byId(S.db.clTemplates, UI.st.cl) || S.db.clTemplates[0];
 function clSecOf(rows, i) { for (let k = i; k >= 0; k--) if (rows[k].type === 'head') return k; return -1; }
@@ -5728,11 +5848,17 @@ Object.assign(ACT, {
     if (!key) { toast('All section letters are in use.', true); return; }
     b.sections.push({ key, title, items: [] }); b.version += 1; saveDb(); render(); toast('Section ' + key + ' added.'); },
   'st-cl': el => { UI.st.cl = el.dataset.id; render(); },
+  'st-tg-new': () => { if (!mgrGuard()) return; const name = (val('st-tg-newname') || '').trim(); if (!name) { toast('Type the group name first.', true); return; }
+    S.db.clTplGroups = S.db.clTplGroups || []; if (S.db.clTplGroups.some(g => g.name.toLowerCase() === name.toLowerCase())) { toast('There is already a group “' + name + '”.', true); return; }
+    S.db.clTplGroups.push({ id: nextIdIn(S.db.clTplGroups, 'tg'), name, tplIds: [] }); saveDb(); render(); toast('Group “' + name + '” created — drag templates onto it.'); },
+  'st-tg-del': el => { if (!mgrGuard()) return; const g = byId(S.db.clTplGroups, el.dataset.id); if (!confirm('Delete the template group “' + g.name + '”? The templates stay.')) return; S.db.clTplGroups = S.db.clTplGroups.filter(x => x !== g); saveDb(); render(); },
+  'st-tg-rm': el => { if (!mgrGuard()) return; const g = byId(S.db.clTplGroups, el.dataset.id); g.tplIds = g.tplIds.filter(id => id !== el.dataset.t); saveDb(); render(); },
+  'st-tg-drop': el => { if (!mgrGuard()) return; const g = byId(S.db.clTplGroups, el.dataset.id), t = byId(S.db.clTemplates, el.dataset.t); if (!g || !t) return; if (g.tplIds.indexOf(t.id) > -1) { toast('“' + t.name + '” is already in “' + g.name + '”.'); return; } g.tplIds.push(t.id); saveDb(); render(); toast('“' + t.name + '” added to “' + g.name + '”.'); },
   'st-cl-new': () => { if (!mgrGuard()) return; const name = (val('st-cl-newname') || '').trim(); if (!name) { toast('Type the template name first.', true); return; }
     const t = { id: nextIdIn(S.db.clTemplates, 'clt'), name, findingType: 'DOCUMENT', cols: [{ id: 'mark', name: 'Status' }], rows: [] }; S.db.clTemplates.push(t); UI.st.cl = t.id; saveDb(); render(); toast('Template created — add its sections and items.'); },
   'st-cl-copy': () => { if (!mgrGuard()) return; const t = curCl(), c = JSON.parse(JSON.stringify(t)); c.id = nextIdIn(S.db.clTemplates, 'clt'); c.name = t.name + ' (copy)'; S.db.clTemplates.push(c); UI.st.cl = c.id; saveDb(); render(); toast('Template copied.'); },
   'st-cl-del': () => { if (!mgrGuard()) return; const t = curCl(); if (!confirm('Delete the checklist template “' + t.name + '”? Checklists made from it stay as they are.')) return;
-    S.db.clTemplates = S.db.clTemplates.filter(x => x !== t); UI.st.cl = (S.db.clTemplates[0] || {}).id; saveDb(); render(); toast('Template deleted.'); },
+    S.db.clTemplates = S.db.clTemplates.filter(x => x !== t); (S.db.clTplGroups || []).forEach(g => { g.tplIds = g.tplIds.filter(id => id !== t.id); }); UI.st.cl = (S.db.clTemplates[0] || {}).id; saveDb(); render(); toast('Template deleted.'); },
   'st-cl-move': el => { if (!mgrGuard()) return; if (clMove(curCl().rows, +el.dataset.i, +el.dataset.d)) { saveDb(); render(); } },
   'st-cl-dnd': el => { if (!mgrGuard()) return; if (clDrop(curCl().rows, +el.dataset.from, +el.dataset.to)) { saveDb(); render(); toast('Moved.'); } },
   'st-cl-del-row': el => { if (!mgrGuard()) return; const t = curCl(); t.rows.splice(+el.dataset.i, 1); saveDb(); render(); },
@@ -5763,6 +5889,9 @@ Object.assign(CHG, {
     if (el.value) b.links[type][el.dataset.code] = el.value; else delete b.links[type][el.dataset.code];
     btChanged(b, el.dataset.code + (el.value ? ' → ' + el.value.replace('{n}', 'n') : ' has no task now (responsible person)') + ' for ' + PROJECT_TYPES[type].label + '.'); },
   'st-cl-sec': el => { if (!mgrGuard()) { render(); return; } const t = curCl(), h = +el.value, name = h < 0 ? 'before the first section' : t.rows[h].text; clToSection(t.rows, +el.dataset.i, h); saveDb(); render(); toast('Item moved to “' + name + '”.'); },
+  'st-tg-name': el => { if (!mgrGuard()) { render(); return; } const g = byId(S.db.clTplGroups, el.dataset.id), v = el.value.trim(); if (v) g.name = v; saveDb(); render(); },
+  'st-tg-add': el => { if (el.value) ACT['st-tg-drop']({ dataset: { id: el.dataset.id, t: el.value } }); },
+  'st-tg-mem': el => { if (!mgrGuard()) { render(); return; } const g = byId(S.db.clTplGroups, el.dataset.id), t = curCl(); g.tplIds = g.tplIds.filter(id => id !== t.id); if (el.checked) g.tplIds.push(t.id); saveDb(); render(); },
   'st-cl-name': el => { if (!mgrGuard()) { render(); return; } const v = el.value.trim(); if (!v) { render(); return; } curCl().name = v; saveDb(); render(); },
   'st-cl-ft': el => { if (!mgrGuard()) { render(); return; } curCl().findingType = el.value; saveDb(); render(); },
   'st-cl-text': el => { if (!mgrGuard()) { render(); return; } const r = curCl().rows[+el.dataset.i], v = el.value.trim(); if (!v) { el.value = r.text; return; } r.text = v; saveDb(); },
@@ -5795,6 +5924,11 @@ document.addEventListener('keydown', ev => {
 const closeModalBase = closeModal;
 closeModal = function () { const d = UI.dirtyBehind; UI.dirtyBehind = false; closeModalBase(); if (d) render(); };
 let stDrag = null;
+let tgDrag = null;
+document.addEventListener('dragstart', ev => { const g = ev.target.closest && ev.target.closest('[data-drag="clt"]'); if (!g) return; tgDrag = g.dataset.id; ev.dataTransfer.effectAllowed = 'copy'; ev.dataTransfer.setData('text/plain', tgDrag); });
+document.addEventListener('dragover', ev => { if (!tgDrag) return; const b = ev.target.closest && ev.target.closest('[data-tgdrop]'); document.querySelectorAll('.tgbox.dropat').forEach(x => x !== b && x.classList.remove('dropat')); if (!b) return; ev.preventDefault(); b.classList.add('dropat'); });
+document.addEventListener('drop', ev => { if (!tgDrag) return; const b = ev.target.closest && ev.target.closest('[data-tgdrop]'), t = tgDrag; tgDrag = null; if (!b) return; ev.preventDefault(); ACT['st-tg-drop']({ dataset: { id: b.dataset.tgdrop, t } }); });
+document.addEventListener('dragend', () => { tgDrag = null; document.querySelectorAll('.tgbox.dropat').forEach(x => x.classList.remove('dropat')); });
 document.addEventListener('dragstart', ev => { const g = ev.target.closest && ev.target.closest('[data-drag="stcl"]'); if (!g) return; stDrag = +g.dataset.i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(stDrag)); const tr = g.closest('tr'); if (tr && ev.dataTransfer.setDragImage) ev.dataTransfer.setDragImage(tr, 10, 10); });
 document.addEventListener('dragover', ev => { if (stDrag == null) return; const tr = ev.target.closest && ev.target.closest('tr[data-drop="stcl"]'); if (!tr) return; ev.preventDefault(); document.querySelectorAll('tr.dropat').forEach(x => x !== tr && x.classList.remove('dropat')); tr.classList.add('dropat'); });
 document.addEventListener('drop', ev => { if (stDrag == null) return; const tr = ev.target.closest && ev.target.closest('tr[data-drop="stcl"]'); const from = stDrag; stDrag = null; if (!tr) return; ev.preventDefault(); ACT['st-cl-dnd']({ dataset: { from, to: tr.dataset.i } }); });
