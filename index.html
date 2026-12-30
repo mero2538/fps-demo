@@ -5877,7 +5877,18 @@ function chatMarkSeen(rid) {
   const ms = chatMsgs(rid), n = ms.reduce((x, m) => Math.max(x, m.n), 0); if (chatSeenOf(S.me, rid) >= n) return false;
   S.db.chatSeen = S.db.chatSeen || {}; (S.db.chatSeen[S.me] = S.db.chatSeen[S.me] || {})[rid] = n; return true;
 }
-const chatMentions = (text, p) => { const t = lc(text); return chatPeople(p).filter(u => t.indexOf('@' + lc(u.name)) > -1).map(u => u.id); };
+const chatFold = s => String(s || '').split('').map(c => c === 'ı' || c === 'İ' ? 'i' : (c.normalize('NFD')[0] || c).toLowerCase()[0] || c).join('');
+function chatTags(text, p) {
+  const t = chatFold(text), ppl = chatPeople(p).map(u => ({ id: u.id, full: chatFold(u.name), parts: chatFold(u.name).split(' ') })).sort((a, b) => b.full.length - a.full.length), out = [], isL = c => !!c && /[\p{L}\p{N}_]/u.test(c);
+  for (let i = t.indexOf('@'); i > -1; i = t.indexOf('@', i + 1)) {
+    if (isL(t[i - 1])) continue;
+    let hit = ppl.find(u => t.startsWith(u.full, i + 1) && !isL(t[i + 1 + u.full.length])), len = hit ? hit.full.length : 0;
+    if (!hit) { let j = i + 1; while (isL(t[j])) j++; const word = t.slice(i + 1, j), same = word ? ppl.filter(u => u.parts.indexOf(word) > -1) : []; if (same.length === 1) { hit = same[0]; len = word.length; } }
+    if (hit) out.push([i, i + 1 + len, hit.id]);
+  }
+  return out;
+}
+const chatMentions = (text, p) => [...new Set(chatTags(text, p).map(x => x[2]))];
 function chatSeedRooms(db, p, nextId, at) {
   db.chatRooms = db.chatRooms || [];
   (db.chatTpl || []).forEach(t => db.chatRooms.push({ id: nextId(), projectId: p.id, name: t.name, std: true, createdBy: '', at: at || '', archived: false }));
@@ -5950,9 +5961,9 @@ function chatCarry(next, cur) {
 }
 const chatTime = at => fmtDate(at.slice(0, 10)) + ' ' + at.slice(11, 16);
 function chatText(m, p) {
-  let h = esc(m.text);
-  chatPeople(p).slice().sort((a, b) => b.name.length - a.name.length).forEach(u => { const k = '@' + esc(u.name); h = h.split(k).join('<b class="cat' + (u.id === S.me ? ' me' : '') + '">' + k + '</b>'); });
-  return h;
+  let h = '', at = 0;
+  chatTags(m.text, p).forEach(([a, b, uid]) => { h += esc(m.text.slice(at, a)) + '<b class="cat' + (uid === S.me ? ' me' : '') + '" title="' + esc(chatWho(uid)) + '">' + esc(m.text.slice(a, b)) + '</b>'; at = b; });
+  return h + esc(m.text.slice(at));
 }
 const chatShort = m => (m.text || (m.files || []).map(f => f.name).join(', ')).replace(/\s+/g, ' ').slice(0, 120);
 function chatFiles(m) {
@@ -6096,7 +6107,7 @@ function chatCompDraw(focus) {
 function chatFocus() { const t = document.getElementById('chat-text'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
 function chatMentFind(t) {
   const m = /(^|[\s(])@([^@\n]{0,30})$/.exec(t.value.slice(0, t.selectionStart)); if (!m) return null;
-  const room = chatRoom(t.dataset.room), q = lc(m[2]), list = chatPeople(project(room.projectId)).filter(u => u.id !== S.me && lc(u.name).split(' ').concat(lc(u.name)).some(w => w.indexOf(q) === 0)).slice(0, 6);
+  const room = chatRoom(t.dataset.room), q = chatFold(m[2]), list = chatPeople(project(room.projectId)).filter(u => u.id !== S.me && chatFold(u.name).split(' ').concat(chatFold(u.name)).some(w => w.indexOf(q) === 0)).slice(0, 6);
   return list.length ? { from: t.selectionStart - m[2].length - 1, to: t.selectionStart, list, i: 0 } : null;
 }
 function chatMentDraw() {
