@@ -1209,6 +1209,7 @@ body.haschat .content .page{padding-bottom:80px}
   .ccomp textarea{font-size:16px}
   body.chaton .toast-host{left:12px;right:12px;top:58px}
 }
+.crlist{margin:4px 0 2px;padding-left:18px}
 
 </style>
 </head>
@@ -6003,8 +6004,18 @@ function chatRoomList(p, cur, link, brief) {
   const item = r => { const ms = chatMsgs(r.id), last = ms[ms.length - 1], n = r.archived ? 0 : chatUnread(r.id);
     return link(r, 'croom' + (cur && cur.id === r.id ? ' on' : '') + (n ? ' unread' : ''), '<span class="grow"><span class="cr1">' + esc(r.name) + '</span>' + (brief ? '' : '<span class="cr2">' + (last ? esc(uname(last.by).split(' ')[0]) + ': ' + esc(chatShort(last)) : 'No message yet') + '</span>') + '</span>' + (n ? '<span class="badge b-solid-red" title="Unread messages">' + n + '</span>' : '')); };
   return live.map(item).join('') + (old.length ? '<div class="small faint cold">Archived</div>' + old.map(item).join('') : '') +
-    (canChat(S.me, p) ? '<div class="row cadd"><input class="in sm grow" id="chat-newroom" data-enter="chat-room-new" maxlength="60" placeholder="New room (Enter)" aria-label="New room name"><button class="btn sm" data-act="chat-room-new" data-pid="' + p.id + '" title="Open a room, for example “AD status”">+</button></div>' : '');
+    (canChat(S.me, p) ? '<div class="cadd"><button class="btn sm" data-act="chat-room-ask" data-pid="' + p.id + '" title="Open a room, for example “AD status”">+ New room</button></div>' : '');
 }
+function chatRoomModal(w) {
+  const p = project(w.pid), cp = isCp(S.me), org = p.counterparty, ops = workUsers().length, ppl = S.db.users.filter(u => u.kind === 'COUNTERPARTY' && org && u.org === org);
+  const names = ppl.length ? ppl.map(u => '<li>' + esc(u.name) + (u.id === S.me ? ' (you)' : '') + ' <span class="small faint">' + esc(u.role) + '</span></li>').join('') : '<li class="faint">No person of ' + esc(org || 'the counterparty') + ' has an FPS account yet.</li>';
+  const side = !org ? '<div class="caution">No counterparty is set for this project yet. Its people will read this room once one is set and the project is shared.</div>'
+    : '<div class="mt"><b>' + esc(org) + '</b> <span class="badge ' + (p.shared ? 'b-violet">has access' : 'b-amber">after sharing') + '</span><ul class="crlist">' + names + '</ul>' + (p.shared ? '' : '<div class="small faint">The project is not shared yet. They will read this room, earlier messages included, once it is.</div>') + '</div>';
+  return modalShell('New chat room', '<label class="f"><span>Room name</span><input class="in" id="chat-newroom" data-enter="chat-room-new" maxlength="60" placeholder="e.g. AD status"></label>' +
+    '<dl class="kv mt2"><dt>Project</dt><dd>' + typeTag(p.type) + ' <b>' + esc(pLabelLong(p)) + '</b></dd><dt>Who has access</dt><dd><b>' + (cp ? 'The operator' : 'All FPS users') + '</b> <span class="small faint">' + ops + ' people</span>' + side + '</dd></dl>',
+    '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="chat-room-new" data-pid="' + p.id + '">Open room</button>');
+}
+Object.assign(MODALS, { chatroom: chatRoomModal });
 const chatPick = (p, id) => { const rs = chatRooms(p.id); return rs.find(r => r.id === id) || rs.find(r => !r.archived) || rs[0] || null; };
 const chatLinkTo = base => (r, cls, inner) => '<a class="' + cls + '" href="' + base + r.id + '">' + inner + '</a>';
 function chatTab(p, x) {
@@ -6132,9 +6143,10 @@ Object.assign(ACT, {
   'chat-unstage': el => { UI.chat.files.splice(+el.dataset.i, 1); chatCompDraw(true); },
   'chat-ment': el => chatMentPick(+el.dataset.i),
   'chat-dl': el => { const m = chatMsg(el.dataset.id), f = m.files[+el.dataset.i], a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['FPS demo placeholder for "' + f.name + '"\nSent by ' + chatWho(m.by) + ' at ' + m.at + '\n'], { type: 'text/plain' })); a.download = f.name + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
+  'chat-room-ask': el => { UI.modal = { kind: 'chatroom', pid: el.dataset.pid }; renderModal(); },
   'chat-room-new': el => {
     const pid = el.dataset.pid, res = A.chatRoomNew(pid, val('chat-newroom')); if (res.err) { toast(res.err, true); return; }
-    toast('Room opened. Everyone on the project sees it.'); if (UI.chat.pop && route().page === 'project') { UI.chat.popRoom[pid] = res.id; UI.chat.popPicked = true; render(); chatFocus(); }
+    UI.modal = null; renderModal(); toast('Room opened. Everyone on the project sees it.'); if (document.querySelector('.chatpop')) { UI.chat.popRoom[pid] = res.id; UI.chat.popPicked = true; render(); chatFocus(); }
     else location.hash = (route().page === 'messages' ? '#/app/messages/' + pid + '/' : '#/app/project/' + pid + '/chat/') + res.id;
   },
   'chat-ren': el => { const room = chatRoom(el.dataset.id), name = prompt('Rename the room “' + room.name + '”:', room.name); if (name != null) done(A.chatRoomRename(room.id, name)); },
