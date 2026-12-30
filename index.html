@@ -1141,6 +1141,74 @@ button.lnk{background:none;border:0;cursor:pointer;padding:0 0 0 2px;color:inher
 .cltree .tn.sec .btn.sm{padding:0 5px;min-height:0;height:20px}
 .cltree a.tn{text-decoration:none;color:inherit}
 select[data-act-change="cl-group"]{min-width:150px}
+.chatw{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.chatw.tab{height:calc(100vh - 348px);min-height:420px}
+.chatw.full{height:calc(100vh - 250px);min-height:460px;grid-template-columns:300px minmax(0,1fr)}
+.chatw.pop{grid-template-columns:170px minmax(0,1fr);border:0;border-radius:0;flex:1;min-height:0}
+.crooms{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:#F8FAFA}
+.cscroll{overflow:auto;flex:1;padding:6px}
+.chead{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line-2);min-height:46px}
+.cname{font-family:var(--display);font-size:15px}
+.croom,.cproj{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;background:none;border-radius:var(--r-s);text-align:left;color:var(--ink);text-decoration:none;cursor:pointer}
+.croom:hover,.cproj:hover{background:#EDF2F5}
+.croom.on{background:var(--blue-2);box-shadow:inset 3px 0 0 var(--blue)}
+.croom.unread .cr1{font-weight:700}
+.croom .cr1,.croom .cr2{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.croom .cr2{font-size:12px;color:var(--ink-3)}
+.cproj{font-weight:600;margin-top:3px}.cproj .car{width:12px;color:var(--ink-3)}
+.full .croom{padding-left:28px}.full .cadd{padding-left:28px}
+.cadd{padding:8px 4px 6px}.cold{padding:10px 9px 2px}
+.cpane{display:flex;flex-direction:column;min-width:0;min-height:0}
+.cpane .csearch{width:170px;flex:none}
+.cback{display:none}
+.cwarn{margin:8px 12px 0}
+.cmsgs{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px;background:var(--paper)}
+.cmsgs>.empty{margin:auto}
+.cm{max-width:min(78%,620px);align-self:flex-start;background:#fff;border:1px solid var(--line);border-radius:3px 10px 10px 10px;padding:7px 11px 5px}
+.cm.cp{border-left:3px solid var(--magenta)}
+.cm.own{align-self:flex-end;background:var(--blue-2);border-color:#C4D6E4;border-radius:10px 3px 10px 10px}
+.cm.cp.own{background:var(--magenta-2);border-color:#E6C9D8;border-left-color:var(--magenta)}
+.cm.hit{outline:2px solid var(--amber)}
+.ctext{white-space:pre-wrap;overflow-wrap:anywhere}
+.cat{color:var(--blue)}.cat.me{background:var(--amber-2);color:var(--ink);border-radius:3px;padding:0 3px}
+.cfoot{font-size:11.5px;color:var(--ink-2);margin-top:3px}
+.lnk2{background:none;border:0;padding:0;color:var(--blue);cursor:pointer;font:inherit;text-decoration:underline}
+.cquote{display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--ink-3);background:rgba(27,42,51,.06);padding:3px 8px;margin-bottom:5px;font-size:12.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cquote.gone{cursor:default;font-style:italic;white-space:normal}
+.cfile{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--r-s);background:#fff;padding:2px 4px 2px 8px;margin-top:5px;font-size:13px;overflow-wrap:anywhere}
+.cm .photos{margin-top:6px}
+.cday,.cnew{text-align:center;font-size:11.5px;color:var(--ink-3);display:flex;align-items:center;gap:10px}
+.cday:before,.cday:after,.cnew:before,.cnew:after{content:"";flex:1;border-top:1px solid var(--line)}
+.cnew{color:var(--red);font-weight:600}.cnew:before,.cnew:after{border-color:var(--red)}
+.ccomp{border-top:1px solid var(--line);padding:8px 12px;position:relative;display:flex;flex-direction:column;gap:6px}
+.ccomp textarea{resize:vertical;min-height:46px;max-height:180px;width:100%}
+.cbar{display:flex;align-items:center;gap:8px;border-left:3px solid var(--blue);background:var(--blue-2);padding:2px 4px 2px 9px;font-size:12.5px}
+.cbar .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cment{position:absolute;left:12px;bottom:calc(100% - 4px);z-index:5;background:#fff;border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 8px 24px rgba(27,42,51,.18);padding:4px;display:flex;flex-direction:column;min-width:240px}
+.cment button{border:0;background:none;text-align:left;padding:5px 9px;border-radius:var(--r-s);cursor:pointer}
+.cment button.on,.cment button:hover{background:var(--blue-2)}
+#chatpop .chatfab{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;gap:7px;align-items:center;padding:10px 16px;border:0;border-radius:24px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 5px 16px rgba(27,42,51,.3)}
+.chatpop{position:fixed;right:18px;bottom:18px;z-index:60;width:min(700px,calc(100vw - 36px));height:min(560px,calc(100vh - 80px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 12px 36px rgba(27,42,51,.32)}
+.cpoph{display:flex;align-items:center;gap:6px;background:var(--ink);color:#fff;padding:7px 8px 7px 13px}
+.cpoph .btn{background:transparent;border-color:#50636E;color:#fff}
+.pop .cpane .csearch{width:110px}.pop .cwarn{font-size:12px;padding:5px 9px}
+body.haschat .toast-host{bottom:74px}
+body.chaton .toast-host{bottom:auto;top:60px}
+body.haschat .content .page{padding-bottom:80px}
+@media print{#chatpop{display:none!important}}
+@media (max-width:980px){.chatw.tab,.chatw.full{grid-template-columns:200px minmax(0,1fr)}}
+@media (max-width:600px){
+  .chatw,.chatw.tab,.chatw.full,.chatw.pop{grid-template-columns:minmax(0,1fr)}
+  .chatw .cpane{display:none}.chatw .crooms{border-right:0}
+  .chatw.picked .crooms{display:none}.chatw.picked .cpane{display:flex}
+  .chatw.picked:not(.pop){position:fixed;inset:0;z-index:70;height:auto;min-height:0;border:0;border-radius:0}
+  .cback{display:inline-flex}
+  .chead{flex-wrap:wrap}.cpane .csearch{width:130px}
+  .chatpop{inset:0;width:auto;height:auto;border-radius:0;z-index:70}
+  .cm{max-width:90%}
+  .ccomp textarea{font-size:16px}
+  body.chaton .toast-host{left:12px;right:12px;top:58px}
+}
 
 </style>
 </head>
@@ -1438,7 +1506,7 @@ function buildSeed() {
   const pick = a => a[Math.floor(rnd() * a.length)];
   const today = todayISO();
   const db = {
-    meta: { schema: 9, app: 'FPS — Fleet Project System', demoVersion: '1.7.0', supportedVersion: '1.7.0', generatedAt: today },
+    meta: { schema: 10, app: 'FPS — Fleet Project System', demoVersion: '1.8.0', supportedVersion: '1.8.0', generatedAt: today },
     users: users(), refs: referenceData(), templates: templates(),
     prefs: {}, projects: [], milestones: [], tasks: [], oil: [], comments: [], files: [], notes: [], notifications: [], activity: [],
     seq: { project: 0, milestone: 0, task: 0, oil: 0, comment: 0, file: 0, note: 0, notification: 0, activity: 0, oilItemNo: 1000 }
@@ -1616,7 +1684,7 @@ const S = { db: null, me: 'u1', today: todayISO() };
 function loadDb() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 9) { S.db = db; return; } }
+    if (raw) { const db = JSON.parse(raw); if (db && db.meta && db.meta.schema === 10) { S.db = db; return; } }
   } catch (e) {   }
   S.db = buildSeed(); saveDb();
 }
@@ -2051,6 +2119,7 @@ const A = {
     });
     const bt = byId(S.db.bibleTemplates, p.bibleTemplateId) || defaultBible(p);
     if (bt) { p.bibleTemplateId = bt.id; instantiateBible(S.db, p, bt, () => nidp('doc', 'dc'), null); }
+    chatSeedRooms(S.db, p, () => nidp('chatroom', 'cr'), S.today);
     logAct(p.id, 'Project created from template "' + tpl.name + '" v' + tpl.version + (bt ? ' with document index "' + bt.name + '" v' + bt.version : '') + '.');
     notifyCoords(p, 'Assignment', 'You are a coordinator of new project ' + pLabel(p) + '.', '#/app/project/' + p.id);
     saveDb(); return { id: p.id };
@@ -2274,7 +2343,7 @@ function stripHtml(p) {
     '<div>' + pStatus(p.status) + (g.overdue ? '<span class="badge b-red">' + g.overdue + ' overdue</span>' : '') + (g.dueSoon ? '<span class="badge b-amber">' + g.dueSoon + ' due ≤7 d</span>' : '') + (g.oilOpen ? '<span class="badge b-mag">' + g.oilOpen + ' OIL open</span>' : '') + (oilOurs(p) ? '<span class="badge b-red" title="Open findings waiting for our answer">' + oilOurs(p) + ' our turn</span>' : '') + '</div>' +
   '</div>';
 }
-const PTABS = [['info', 'Main information'], ['aircraft', 'Aircraft & components'], ['milestones', 'Milestones'], ['tasks', 'Tasks'], ['documents', 'Documents'], ['checklists', 'Checklists'], ['oil-doc', 'OIL — Document'], ['oil-phys', 'OIL — Physical'], ['files', 'Files'], ['notes', 'Notes'], ['history', 'History']];
+const PTABS = [['info', 'Main information'], ['aircraft', 'Aircraft & components'], ['milestones', 'Milestones'], ['tasks', 'Tasks'], ['documents', 'Documents'], ['checklists', 'Checklists'], ['oil-doc', 'OIL — Document'], ['oil-phys', 'OIL — Physical'], ['chat', 'Chat'], ['files', 'Files'], ['notes', 'Notes'], ['history', 'History']];
 const PTAB_EXTRA = {};
 const OIL_TAB_TYPE = { 'oil-doc': 'DOCUMENT', 'oil-phys': 'PHYSICAL' };
 const oilTab = ft => ft === 'PHYSICAL' ? 'oil-phys' : 'oil-doc';
@@ -2292,7 +2361,7 @@ function viewProject(pid, tab, x) {
     '<div class="col" style="align-items:flex-end"><div class="row"><span class="small faint">Project Status</span><select class="in" style="width:auto" data-act-change="proj-status" data-id="' + pid + '"' + (canSetProjectStatus(S.me, p) ? '' : ' disabled title="' + esc(why(S.me, p) || 'Closing and reopening a project is for managers.') + '"') + '>' + PROJECT_STATUS.map(s => '<option value="' + s + '"' + (s === p.status ? ' selected' : '') + (s === p.status || canSetProjectStatus(S.me, p, s) ? '' : ' disabled') + '>' + s + (s === p.status || canSetProjectStatus(S.me, p, s) ? '' : ' (managers)') + '</option>').join('') + '</select></div>' +
     '<div class="small faint">Planned Delivery <b class="num">' + fmtDate(p.plannedDelivery) + '</b> · Tasks ' + g.tasksDone + '/' + g.tasks + ' · Weight done ' + g.weightPct + ' %</div></div></div>' +
     (closedNote(p) || lockNote(p)) +
-    '<div class="tabs">' + PTABS.map(t => '<button class="' + (t[0] === tab ? 'on' : '') + '" data-act="go" data-href="#/app/project/' + pid + '/' + t[0] + '">' + t[1] + (t[0] === 'tasks' ? ' <span class="badge">' + g.tasks + '</span>' : OIL_TAB_TYPE[t[0]] && oilOpenOf(pid, OIL_TAB_TYPE[t[0]]) ? ' <span class="badge b-mag" title="Open findings">' + oilOpenOf(pid, OIL_TAB_TYPE[t[0]]) + '</span>' : '') + '</button>').join('') + '</div>';
+    '<div class="tabs">' + PTABS.map(t => '<button class="' + (t[0] === tab ? 'on' : '') + '" data-act="go" data-href="#/app/project/' + pid + '/' + t[0] + '">' + t[1] + (t[0] === 'chat' ? chatTabBadge(p) : t[0] === 'tasks' ? ' <span class="badge">' + g.tasks + '</span>' : OIL_TAB_TYPE[t[0]] && oilOpenOf(pid, OIL_TAB_TYPE[t[0]]) ? ' <span class="badge b-mag" title="Open findings">' + oilOpenOf(pid, OIL_TAB_TYPE[t[0]]) + '</span>' : '') + '</button>').join('') + '</div>';
   const body = Object.assign({ info: pInfo, aircraft: pAircraft, milestones: pMilestones, tasks: pTasks, 'oil-doc': p => pOil(p, 'DOCUMENT'), 'oil-phys': p => pOil(p, 'PHYSICAL'), files: pFiles, notes: pNotes, history: pHistory }, PTAB_EXTRA)[tab] || pInfo;
   return head + body(p, x) + '</div>';
 }
@@ -2317,16 +2386,16 @@ function shareePanel(p) {
   return '<div class="panel mt"><div class="ph"><h3 class="grow">Counterparty & sharing</h3>' + (p.shared ? '<span class="badge b-violet">Shared</span>' : '<span class="badge">Not shared</span>') + '</div><div class="pb row wrap" style="gap:18px;align-items:flex-end">' +
     '<label class="f"><span>Counterparty organisation</span><select class="in" data-act-change="p-cp" data-id="' + p.id + '"' + (ed ? '' : ' disabled') + '>' + opts(orgs.map(o => [o[0], o[0] + ' (' + o[1].toLowerCase() + ')']), p.counterparty || '', '— none —') + '</select></label>' +
     '<label class="switch"><input type="checkbox" data-act-change="p-share" data-id="' + p.id + '"' + (p.shared ? ' checked' : '') + (ed && p.counterparty ? '' : ' disabled') + '><span>Share this project with ' + esc(p.counterparty || 'the counterparty') + '</span></label>' +
-    '<div class="small faint grow" style="min-width:260px">When shared, ' + esc(kind ? 'the ' + kind.toLowerCase() : 'the counterparty') + ' sees: the OIL with photos (and can answer, raise and import findings), the document index without statuses, the project summary and dates, files marked shared, and checklists made visible. Never tasks, people, weights or Workload.</div></div></div>';
+    '<div class="small faint grow" style="min-width:260px">When shared, ' + esc(kind ? 'the ' + kind.toLowerCase() : 'the counterparty') + ' sees: the OIL with photos (and can answer, raise and import findings), the document index without statuses, the project summary and dates, files marked shared, checklists made visible, and all chat rooms with their earlier messages. Never tasks, weights or Workload.</div></div></div>';
 }
 function cpProject(p, tab, x) {
   if (CP_TABS.indexOf(tab) < 0) tab = 'info';
   const open = projOil(p.id).filter(o => o.status === 'OPEN' || o.status === 'PENDING'), mine = open.filter(o => o.ballInCourt === 'COUNTERPARTY').length;
-  const names = { info: 'Summary & dates', documents: 'Document index', checklists: 'Checklists', 'oil-doc': 'OIL — Document', 'oil-phys': 'OIL — Physical', files: 'Shared files' };
+  const names = { info: 'Summary & dates', documents: 'Document index', checklists: 'Checklists', 'oil-doc': 'OIL — Document', 'oil-phys': 'OIL — Physical', chat: 'Chat', files: 'Shared files' };
   const head = '<div class="page"><div class="row">' + typeTag(p.type) + pStatus(p.status) + '<span class="badge b-violet">Shared with ' + esc(p.counterparty) + '</span></div>' +
     '<h1 style="margin-top:6px">' + esc(pLabelLong(p)) + '</h1><div class="muted mb">' + esc(p.aircraftType) + ' · ' + esc(PROJECT_TYPES[p.type].label) + ' · Planned Delivery <b class="num">' + fmtDate(p.plannedDelivery) + '</b></div>' +
     (isClosedProject(p) ? '<div class="note">This project is ' + p.status.toLowerCase() + '. It stays visible as read-only history.</div>' : '') +
-    '<div class="tabs">' + CP_TABS.map(t => '<button class="' + (t === tab ? 'on' : '') + '" data-act="go" data-href="#/app/project/' + p.id + '/' + t + '">' + names[t] + (OIL_TAB_TYPE[t] && cpMine(p, OIL_TAB_TYPE[t]) ? ' <span class="badge b-mag" title="Waiting for your answer">' + cpMine(p, OIL_TAB_TYPE[t]) + '</span>' : '') + '</button>').join('') + '</div>';
+    '<div class="tabs">' + CP_TABS.map(t => '<button class="' + (t === tab ? 'on' : '') + '" data-act="go" data-href="#/app/project/' + p.id + '/' + t + '">' + names[t] + (t === 'chat' ? chatTabBadge(p) : OIL_TAB_TYPE[t] && cpMine(p, OIL_TAB_TYPE[t]) ? ' <span class="badge b-mag" title="Waiting for your answer">' + cpMine(p, OIL_TAB_TYPE[t]) + '</span>' : '') + '</button>').join('') + '</div>';
   let body = '';
   if (tab === 'info') {
     const kv = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
@@ -2452,10 +2521,10 @@ function pNotes(p) {
     (comments.length ? comments.map(c => '<div class="c"><div class="h">' + esc(uname(c.userId)) + ' on <a href="#" data-act="open-task" data-id="' + c.entityId + '">' + esc(task(c.entityId).name) + '</a> · ' + esc(c.at.replace('T', ' ')) + '</div><div>' + esc(c.text) + '</div></div>').join('') : '<div class="faint">No comments yet.</div>') + '</div></div></div>';
 }
 function actTopic(t) {
-  return /OIL #|finding/i.test(t) ? 'OIL' : /checklist/i.test(t) ? 'Checklist' : /^(Document|File|Uploaded file)/.test(t) ? 'Documents & files' : /^Milestone/.test(t) ? 'Milestone'
+  return /^Chat room/.test(t) ? 'Chat' : /OIL #|finding/i.test(t) ? 'OIL' : /checklist/i.test(t) ? 'Checklist' : /^(Document|File|Uploaded file)/.test(t) ? 'Documents & files' : /^Milestone/.test(t) ? 'Milestone'
     : /task|Assigned|Reassigned|^Due date|^Completed|^Reopened/i.test(t) ? 'Task' : 'Project';
 }
-const ACT_TOPICS = ['Project', 'Milestone', 'Task', 'Documents & files', 'Checklist', 'OIL'];
+const ACT_TOPICS = ['Project', 'Milestone', 'Task', 'Documents & files', 'Checklist', 'OIL', 'Chat'];
 function histRows(p) {
   const f = listArea('phi', { q: '', who: '', range: 'ALL', topic: '' }, 'at', -1), from = f.range === 'ALL' ? '' : addDays(S.today, -(+f.range));
   return sortBy(S.db.activity.filter(a => a.projectId === p.id && a.at.slice(0, 10) >= from && (!f.who || a.userId === f.who) && (!f.topic || actTopic(a.text) === f.topic) && qHit(f.q, [a.text, uname(a.userId)])), 'phi',
@@ -2742,7 +2811,7 @@ function viewProductivity() {
         .map(x => '<tr><td>' + typeTag(x.p.type) + ' ' + esc(pLabel(x.p)) + ' ' + (isClosedProject(x.p) ? '<span class="badge b-green">' + x.p.status.toLowerCase() + ' project</span>' : '') + '</td><td class="r num">' + x.o + '</td><td class="r num">' + x.c + '</td></tr>').join('') + '</tbody></table></div></div>' : '<div class="empty">Click a user for details.</div>') + '</div>';
 }
 function notifProject(n) {
-  const m = /#\/app\/(task|oil|project|documents|checklists)\/([^/]+)/.exec(n.route || ''); if (!m) return '';
+  const m = /#\/app\/(task|oil|project|documents|checklists|messages)\/([^/]+)/.exec(n.route || ''); if (!m) return '';
   return m[1] === 'task' ? (task(m[2]) || {}).projectId || '' : m[1] === 'oil' ? (oilItem(m[2]) || {}).projectId || '' : m[2];
 }
 function viewNotifications() {
@@ -2756,7 +2825,7 @@ function viewNotifications() {
     filterBar('ntf', fsearch('ntf.q', f.q, 'words') + fsel('ntf.kind', 'Kind', opts(kinds, f.kind, 'Any')) + fsel('ntf.project', 'Project', opts(projs.map(id => [id, pLabelLong(project(id))]).sort((a, b) => cmp(a[1], b[1])), f.project, 'Any')) +
       fsel('ntf.sort', 'Sort', opts([['at', 'Date'], ['kind', 'Kind']], f.sort)) + '<button class="btn sm ghost" data-act="sort" data-area="ntf" data-col="' + f.sort + '" title="Reverse the order">' + (f.dir > 0 ? '▲ ascending' : '▼ descending') + '</button>', list.length, base.length) +
     '<div class="panel">' + (list.length ? list.map(n => '<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line-2);' + (n.read ? 'opacity:.65' : '') + '">' +
-      '<span class="badge ' + ({ Assignment: 'b-blue', Reassignment: 'b-blue', Comment: 'b-violet', Overdue: 'b-red', OIL: 'b-mag', 'OIL target': 'b-red', 'Important change': 'b-amber', 'Date change': 'b-amber' }[n.kind] || '') + '" style="width:120px;text-align:center">' + esc(n.kind) + '</span>' +
+      '<span class="badge ' + ({ Assignment: 'b-blue', Reassignment: 'b-blue', Comment: 'b-violet', Overdue: 'b-red', OIL: 'b-mag', Chat: 'b-violet', 'OIL target': 'b-red', 'Important change': 'b-amber', 'Date change': 'b-amber' }[n.kind] || '') + '" style="width:120px;text-align:center">' + esc(n.kind) + '</span>' +
       '<div class="grow"><a href="' + n.route + '" data-act="notif-open" data-id="' + n.id + '">' + esc(n.text) + '</a><div class="small faint">' + esc(n.at.replace('T', ' ')) + '</div></div>' +
       (n.read ? '<button class="btn sm ghost" data-act="notif-read" data-id="' + n.id + '" data-v="0">Mark unread</button>' : '<button class="btn sm" data-act="notif-read" data-id="' + n.id + '" data-v="1">Mark read</button>') + '<button class="btn sm ghost" data-act="del-notif" data-id="' + n.id + '" title="Delete this notification (Ctrl+Z brings it back)" aria-label="Delete notification">✕</button></div>').join('') : '<div class="empty">You are all caught up.</div>') + '</div></div>';
 }
@@ -2797,6 +2866,10 @@ const SCHEMA = {
   components: ['Engines, APUs, landing gears. Actual position = installedOn (single source of truth, from the operator M&E system).', [['id', 'string', 'Primary key'], ['type', 'enum', 'ENGINE · APU · NLG · MLG'], ['pn / sn', 'string', 'Part and serial number'], ['fits', 'string[]', 'Aircraft types it may be installed on'], ['owner / isLeased', 'string / bool', 'Owner (operator or a lessor)'], ['installedOn', '{aircraftId, position} | null', 'null = spare in stores'], ['tsn / csn', 'number', 'Time / cycles since new'], ['history[]', 'at, text', 'Movements']]],
   checklists: ['Project checklists. Marks + − ? ! per mark column; an item can link to an OIL finding.', [['id / projectId / name', '', ''], ['templateId / findingType', 'FK / enum', 'Template used (empty = blank or Excel import); DOCUMENT or PHYSICAL'], ['cols[]', 'id, name, cp', 'Mark columns; cp = reserved for the counterparty'], ['cpVisible', 'bool', 'The counterparty sees it (when the project is shared) and fills in only its own column'], ['rows[]', 'type head|item, text, marks{col:mark}, note, cpNote, oilId', 'A flat list; items belong to the heading above them'], ['groupId', 'FK → clGroups', 'Empty = Ungrouped']]],
   clGroups: ['Checklist groups of a project, shared by everyone on it.', [['id / projectId / name', '', 'A checklist is in one group or Ungrouped']]],
+  chatRooms: ['Chat rooms of a project. Every person who sees the project reads and writes in all of them; the counterparty only while the project is shared.', [['id / projectId / name', '', 'Name unique within the project'], ['std', 'bool', 'Came from the template (Settings › Chat rooms); never archived'], ['createdBy / at', 'FK / date', 'Who opened it; empty for template rooms'], ['archived', 'bool', 'Read-only; can be restored. Rooms are never deleted']]],
+  chatMsgs: ['Chat messages. The author may edit or delete a message for 10 seconds; afterwards it is permanent for everybody.', [['id / roomId / projectId', '', ''], ['n', 'int', 'Rising number, used for unread counts'], ['by', 'FK → users', 'Shown under the message with the organisation of a counterparty person'], ['text', 'string', 'Up to 4000 characters; @Name notifies that person'], ['at / ts', 'datetime / ms', 'Sent at; ts starts the 10 seconds (server clock in the real system)'], ['replyTo', 'FK → chatMsgs', 'Message of the same room it answers'], ['files[]', 'name, size, kind photo|file', 'The demo keeps name and size and draws a stand-in photo']]],
+  chatSeen: ['Last message each person has read, per room.', [['userId', 'FK', ''], ['roomId → n', 'map', 'Messages with a higher n are unread']]],
+  chatTpl: ['Rooms a new project starts with, kept by managers.', [['id / name', '', 'General, Documents, Physical in the sample']]],
   clTplGroups: ['Groups of checklist templates kept by managers; adding a group to a project makes one checklist per template.', [['id / name', '', ''], ['tplIds[]', 'FK → clTemplates', 'A template can be in several groups']]],
   docs: ['Document index of each aircraft (copied from a Bible template). Status per item; weight only through the linked task.', [['id / projectId', '', ''], ['sec / code / text', 'string', 'Section key (F#n = engine n), item code (F005#2), description'], ['st', 'enum', 'MISSING · RECEIVED · REVIEWED · N/A'], ['sh', 'bool', 'Shared +/− flag'], ['taskId', 'FK → tasks', 'DOCUMENT task covering the item (template × project type link); empty = taskless'], ['uid', 'FK → users', 'Responsible of a taskless item (no weight)'], ['note / cat', 'text / string', 'Note; OIL category used when a finding is raised on it']]],
   bibleTemplates: ['Named document-index templates kept by managers.', [['id / name / desc / version', '', ''], ['sections[]', 'key, title, perEngine, items[code, text]', 'perEngine = repeated for each engine'], ['links', '{ projectType: { code: task name } }', 'Item ↔ task link for each (template × project type) pair; {n} = engine number']]],
@@ -2807,7 +2880,7 @@ const SCHEMA = {
   activity: ['Change history per project.', [['id', 'string', ''], ['projectId / userId', 'FK', ''], ['text / at', 'string / datetime', '']]],
   templates: ['Milestone & task templates per project type.', [['id / projectType / version / name', '', ''], ['milestones[]', 'key, name, defOffset', 'Proposal relative to Planned Delivery'], ['tasks[]', 'name, type, milestoneKey, dayOffset, weight', '']]]
 };
-const dbRows = k => k === 'prefs' ? Object.keys(S.db.prefs || {}).map(u => Object.assign({ userId: u }, S.db.prefs[u])) : S.db[k] || [];
+const dbRows = k => k === 'chatSeen' ? Object.keys(S.db.chatSeen || {}).map(u => ({ userId: u, rooms: Object.keys(S.db.chatSeen[u]).length })) : k === 'prefs' ? Object.keys(S.db.prefs || {}).map(u => Object.assign({ userId: u }, S.db.prefs[u])) : S.db[k] || [];
 function viewDatabase() {
   const tbl = UI.db.table, rows = dbRows(tbl), sch = SCHEMA[tbl];
   const cols = rows.length ? Object.keys(rows[0]).filter(k => typeof rows[0][k] !== 'object' || rows[0][k] === null) : [];
@@ -2986,7 +3059,7 @@ const GUIDE_LIVE = {};
 function guideAfterRender() {}
 'use strict';
 const DEMO_GROUPS = [
-  { id: 'overview', title: 'Overview', items: [['dashboard', 'Dashboard'], ['tower', 'Control Tower'], ['notifications', 'Notifications']] },
+  { id: 'overview', title: 'Overview', items: [['dashboard', 'Dashboard'], ['tower', 'Control Tower'], ['notifications', 'Notifications'], ['messages', 'Messages']] },
   { id: 'work', title: 'Projects & tasks', items: [['portfolio', 'Project Portfolio'], ['tasks', 'Task Explorer'], ['mytasks', 'My Tasks'], ['matrix', 'Task Distribution']] },
   { id: 'fleet', title: 'Fleet & components', items: [['fleet', 'Fleet & operator sync'], ['components', 'Components'], ['planning', 'Sales & Redelivery planning']] },
   { id: 'people', title: 'People', items: [['workload', 'Workload'], ['productivity', 'Productivity']] },
@@ -2994,8 +3067,8 @@ const DEMO_GROUPS = [
 ];
 const PERSPECTIVES = [['MANAGER', 'Manager'], ['USER', 'User'], ['COUNTERPARTY', 'Counterparty']];
 const MGR_SCREENS = ['workload', 'productivity', 'settings', 'templates', 'database'];
-const CP_SCREENS = ['portfolio', 'project', 'notifications'];
-const CP_TABS = ['info', 'documents', 'checklists', 'oil-doc', 'oil-phys', 'files'];
+const CP_SCREENS = ['portfolio', 'project', 'notifications', 'messages'];
+const CP_TABS = ['info', 'documents', 'checklists', 'oil-doc', 'oil-phys', 'chat', 'files'];
 function screenAllowed(page, uid) {
   if (isCp(uid)) return CP_SCREENS.indexOf(page) > -1;
   return MGR_SCREENS.indexOf(page) < 0 || isManager(uid);
@@ -3032,7 +3105,8 @@ function navHtml(r) {
   const unread = S.db.notifications.filter(n => n.userId === S.me && !n.read).length;
   const myOver = S.db.tasks.filter(t => t.assigneeId === S.me && dueBucket(t) === 'Overdue' && isActiveProject(project(t.projectId))).length;
   const oilUs = S.db.oil.filter(o => o.ballInCourt === (isCp(S.me) ? 'COUNTERPARTY' : 'INTERNAL') && canSeeProject(S.me, project(o.projectId)) && (o.status === 'OPEN' || o.status === 'PENDING') && isActiveProject(project(o.projectId))).length;
-  const badgeOf = k => k === 'notifications' && unread ? '<span class="badge b-solid-red">' + unread + '</span>' : k === 'mytasks' && myOver ? '<span class="badge b-red">' + myOver + '</span>' : k === 'oil' && oilUs ? '<span class="badge b-mag">' + oilUs + '</span>' : '';
+  const chatN = chatUnreadAll();
+  const badgeOf = k => k === 'messages' && chatN ? '<span class="badge b-solid-red" title="Unread chat messages">' + chatN + '</span>' : k === 'notifications' && unread ? '<span class="badge b-solid-red">' + unread + '</span>' : k === 'mytasks' && myOver ? '<span class="badge b-red">' + myOver + '</span>' : k === 'oil' && oilUs ? '<span class="badge b-mag">' + oilUs + '</span>' : '';
   const page = demoPage(r), ok = n => screenAllowed(n[0], S.me);
   const link = n => '<a class="nav ' + (page === n[0] ? 'on' : '') + '" href="#/app/' + n[0] + '"><span class="n">›</span><span>' + n[1] + '</span>' + badgeOf(n[0]) + '</a>';
   if (UI.nav.collapsed) return navRailHtml(r, page, ok, link, badgeOf);
@@ -3129,7 +3203,7 @@ function render() {
 function notAllowed(r) {
   const cp = isCp(S.me);
   return '<div class="page"><div class="empty panel"><h3>Not part of the ' + (cp ? 'counterparty' : 'user') + ' view</h3><p class="muted">' +
-    (cp ? 'As ' + esc(user(S.me).org) + ' you see only the projects shared with you: Portfolio, Documents, Checklists, OIL and Notifications.' : 'Workload, Productivity and Settings belong to the Manager view. Switch the perspective at the top right to Manager (Selin Aydın or Deniz Kurt).') +
+    (cp ? 'As ' + esc(user(S.me).org) + ' you see only the projects shared with you: Portfolio, Messages and Notifications. Documents, checklists, findings and the chat are in the project’s tabs.' : 'Workload, Productivity and Settings belong to the Manager view. Switch the perspective at the top right to Manager (Selin Aydın or Deniz Kurt).') +
     '</p><p>' + lnk(homeOf(S.me), 'Go to ' + (cp ? 'your shared projects' : 'the Dashboard')) + '</p></div></div>';
 }
 function renderModal(r) {
@@ -3410,7 +3484,7 @@ function extendSeed(db, rnd) {
   const today = db.meta.generatedAt, pick = a => a[Math.floor(rnd() * a.length)];
   const sid = (k, pre) => { db.seq[k] = (db.seq[k] || 0) + 1; return pre + db.seq[k]; };
   const syncedAt = addDays(today, -1) + 'T06:15';
-  db.meta.schema = 9;
+  db.meta.schema = 10;
   Object.assign(db, { aircraft: [], components: [], salesPlan: {}, checklists: [], docs: [], clTemplates: clTemplatesSeed() });
   db.sync = { source: 'Operator fleet & M&E database (simulated)', schedule: 'Automatic every 15 minutes', lastSyncAt: syncedAt, runs: [] };
   const mkAc = o => { const a = Object.assign({ id: sid('aircraft', 'ac'), source: 'OPERATOR', syncedAt, fpsNote: '' }, o); db.aircraft.push(a); return a; };
@@ -3488,6 +3562,7 @@ function extendSeed(db, rnd) {
     const g = { id: sid('clgroup', 'g'), projectId: p.id, name: ft === 'DOCUMENT' ? 'Document checklists' : 'Physical inspection' }; db.clGroups.push(g);
     cls.forEach(c => { c.groupId = g.id; });
   }));
+  chatSeed(db, sid);
 }
 const aircraft = id => byId(S.db.aircraft, id);
 const component = id => byId(S.db.components, id);
@@ -3834,7 +3909,8 @@ Object.assign(ACT, {
   'sync-restore': () => {
     const raw = localStorage.getItem('fps_demo_backup'); if (!raw) { toast('No backup in this browser.', true); return; }
     if (!confirm('Restore the backup taken at ' + S.db.meta.lastBackupAt.replace('T', ' ') + '? Changes made after it are lost.')) return;
-    S.db = JSON.parse(raw); saveDb(); toast('Backup restored.'); render();
+    const next = JSON.parse(raw), no = chatCarry(next, S.db); if (no) { toast(no, true); return; }
+    S.db = next; saveDb(); toast('Backup restored. Chat messages stay as they are.'); render();
   },
   'plan-slot': el => { UI.plan = { acId: el.dataset.ac, pos: el.dataset.pos, q: '', cid: '' }; UI.modal = { kind: 'plan' }; renderModal(); },
   'plan-pick': el => { UI.plan.cid = el.dataset.id; renderModal(); },
@@ -4154,10 +4230,11 @@ const UNDO = { past: [], future: [] };
 function undoStep(dir) {
   const from = dir < 0 ? UNDO.past : UNDO.future, to = dir < 0 ? UNDO.future : UNDO.past;
   if (!from.length) { toast(dir < 0 ? 'Nothing to undo.' : 'Nothing to redo.'); return; }
-  const e = from.pop(); to.push({ json: JSON.stringify(S.db), label: e.label });
-  S.db = JSON.parse(e.json); saveDb(); render(); toast((dir < 0 ? 'Undone: ' : 'Redone: ') + e.label);
+  const e = from[from.length - 1], next = JSON.parse(e.json), no = chatCarry(next, S.db); if (no) { toast(no, true); return; }
+  from.pop(); to.push({ json: JSON.stringify(S.db), label: e.label });
+  S.db = next; saveDb(); render(); toast((dir < 0 ? 'Undone: ' : 'Redone: ') + e.label);
 }
-const UNDO_SKIP = /^(notif|undo$|redo$|pal-|palette|nav-|db-export|go$)/;
+const UNDO_SKIP = /^(chat-|notif|undo$|redo$|pal-|palette|nav-|db-export|go$)/;
 function undoWrap(table) {
   Object.keys(table).forEach(k => {
     if (UNDO_SKIP.test(k)) return;
@@ -5776,12 +5853,373 @@ function digestModal() {
 Object.assign(MODALS, { digest: digestModal });
 Object.assign(ACT, { 'digest-open': () => { UI.modal = { kind: 'digest' }; renderModal(); }, 'digest-go': el => { closeModal(); location.hash = el.dataset.href; } });
 'use strict';
+const CHAT_EDIT_MS = 10000;
+const CHAT_ROOMS_STD = ['General', 'Documents', 'Physical'];
+UI.chat = { q: '', reply: '', edit: '', stash: '', files: [], draft: {}, pop: false, popRoom: {}, popPicked: false, open: {}, newFrom: null, ment: null };
+const chatRooms = pid => (S.db.chatRooms || []).filter(r => r.projectId === pid);
+const chatRoom = id => byId(S.db.chatRooms || [], id);
+const chatMsgs = rid => (S.db.chatMsgs || []).filter(m => m.roomId === rid);
+const chatMsg = id => byId(S.db.chatMsgs || [], id);
+const canChat = (uid, p) => canSeeProject(uid, p) && isActiveProject(p);
+const canWriteRoom = (uid, room) => !!room && !room.archived && canChat(uid, project(room.projectId));
+const canRunRoom = (uid, room) => { const p = room && project(room.projectId); return !!p && canChat(uid, p) && ((!room.std && room.createdBy === uid) || (!isCp(uid) && runsProject(uid, p))); };
+const chatPeople = p => workUsers().concat(cpUsersOf(p));
+const chatOrg = uid => isCp(uid) ? user(uid).org : '';
+const chatWho = uid => uname(uid) + (chatOrg(uid) ? ' (' + chatOrg(uid) + ')' : '');
+function chatLeft(m) { const gone = Date.now() - (m.ts || 0); return m.ts && gone >= 0 && gone < CHAT_EDIT_MS ? CHAT_EDIT_MS - gone : 0; }
+const chatSeenOf = (uid, rid) => ((S.db.chatSeen || {})[uid] || {})[rid] || 0;
+const chatUnread = (rid, uid) => { uid = uid || S.me; const s = chatSeenOf(uid, rid); return chatMsgs(rid).filter(m => m.n > s && m.by !== uid).length; };
+const chatUnreadP = (pid, uid) => chatRooms(pid).filter(r => !r.archived).reduce((s, r) => s + chatUnread(r.id, uid), 0);
+const chatUnreadAll = uid => S.db.projects.filter(p => isActiveProject(p) && canSeeProject(uid || S.me, p)).reduce((s, p) => s + chatUnreadP(p.id, uid), 0);
+const chatTabBadge = p => { const n = isActiveProject(p) ? chatUnreadP(p.id) : 0; return n ? ' <span class="badge b-solid-red" title="Unread messages">' + n + '</span>' : ''; };
+function chatMarkSeen(rid) {
+  const ms = chatMsgs(rid), n = ms.reduce((x, m) => Math.max(x, m.n), 0); if (chatSeenOf(S.me, rid) >= n) return false;
+  S.db.chatSeen = S.db.chatSeen || {}; (S.db.chatSeen[S.me] = S.db.chatSeen[S.me] || {})[rid] = n; return true;
+}
+const chatMentions = (text, p) => { const t = lc(text); return chatPeople(p).filter(u => t.indexOf('@' + lc(u.name)) > -1).map(u => u.id); };
+function chatSeedRooms(db, p, nextId, at) {
+  db.chatRooms = db.chatRooms || [];
+  (db.chatTpl || []).forEach(t => db.chatRooms.push({ id: nextId(), projectId: p.id, name: t.name, std: true, createdBy: '', at: at || '', archived: false }));
+}
+function chatLog(pid, text) { logAct(pid, text); S.db.activity[S.db.activity.length - 1].chat = true; }
+function chatNotify(m) {
+  const p = project(m.projectId), room = chatRoom(m.roomId), src = m.replyTo ? chatMsg(m.replyTo) : null, said = m.text ? ': “' + m.text.slice(0, 90) + (m.text.length > 90 ? '…' : '') + '”' : '.';
+  const send = (uid, what) => { const n = S.db.notifications.length; notify(uid, 'Chat', chatWho(m.by) + what + '“' + room.name + '” on ' + pLabel(p) + said, '#/app/messages/' + p.id + '/' + room.id + '/' + m.id); if (S.db.notifications.length > n) S.db.notifications[0].msgId = m.id; };
+  const named = chatMentions(m.text, p);
+  named.forEach(uid => send(uid, ' mentioned you in '));
+  if (src && named.indexOf(src.by) < 0 && canSeeProject(src.by, p)) send(src.by, ' replied to you in ');
+}
+const chatUnnotify = id => { S.db.notifications = S.db.notifications.filter(n => n.msgId !== id); };
+Object.assign(A, {
+  chatSend(roomId, text, replyTo, files) {
+    const room = chatRoom(roomId), p = room && project(room.projectId); text = (text || '').trim(); files = files || [];
+    if (!room || !canSeeProject(S.me, p)) return { err: 'Room not found.' };
+    if (!canWriteRoom(S.me, room)) return { err: room.archived ? 'This room is archived. Restore it to write again.' : why(S.me, p) || 'The chat of a closed project is read-only.' };
+    if (!text && !files.length) return { err: 'Write a message or add a photo or file.' };
+    const src = replyTo ? chatMsg(replyTo) : null;
+    S.db.chatMsgs = S.db.chatMsgs || [];
+    const id = nidp('chatmsg', 'cm'), m = { id, n: S.db.seq.chatmsg, roomId, projectId: p.id, by: S.me, text, at: stamp(), ts: Date.now(), replyTo: src && src.roomId === roomId ? src.id : '', files: files.map(f => Object.assign({}, f)) };
+    S.db.chatMsgs.push(m); chatNotify(m); saveDb(); return { id };
+  },
+  chatEdit(id, text) {
+    const m = chatMsg(id); text = (text || '').trim(); if (!m || m.by !== S.me) return 'Only the author edits a message.';
+    if (!chatLeft(m)) return 'The 10 seconds are over — the message stays as it was sent.';
+    if (!canWriteRoom(S.me, chatRoom(m.roomId))) return 'This room is read-only.';
+    if (!text && !m.files.length) return 'A message cannot be empty — delete it instead.';
+    m.text = text; chatUnnotify(id); chatNotify(m); saveDb(); return '';
+  },
+  chatDelete(id) {
+    const m = chatMsg(id); if (!m || m.by !== S.me) return 'Only the author deletes a message.';
+    if (!chatLeft(m)) return 'The 10 seconds are over — the message is permanent.';
+    if (!canWriteRoom(S.me, chatRoom(m.roomId))) return 'This room is read-only.';
+    S.db.chatMsgs = S.db.chatMsgs.filter(x => x !== m); chatUnnotify(id); saveDb(); return '';
+  },
+  chatRoomNew(pid, name) {
+    const p = project(pid); name = (name || '').trim().slice(0, 60); if (!canSeeProject(S.me, p)) return { err: 'Project not found.' };
+    if (!canChat(S.me, p)) return { err: 'The chat of a closed project is read-only.' };
+    if (!name) return { err: 'Give the room a name.' };
+    if (chatRooms(pid).some(r => lc(r.name) === lc(name))) return { err: 'There is already a room “' + name + '” on ' + pLabel(p) + '.' };
+    S.db.chatRooms = S.db.chatRooms || [];
+    const room = { id: nidp('chatroom', 'cr'), projectId: pid, name, std: false, createdBy: S.me, at: S.today, archived: false };
+    S.db.chatRooms.push(room); chatLog(pid, 'Chat room “' + name + '” opened.'); saveDb(); return { id: room.id };
+  },
+  chatRoomRename(id, name) {
+    const room = chatRoom(id); name = (name || '').trim().slice(0, 60); if (!canRunRoom(S.me, room)) return 'Who opened the room, the Document Coordinator and managers rename it.';
+    if (!name || name === room.name) return '';
+    if (chatRooms(room.projectId).some(r => r !== room && lc(r.name) === lc(name))) return 'There is already a room “' + name + '”.';
+    chatLog(room.projectId, 'Chat room “' + room.name + '” renamed to “' + name + '”.'); room.name = name; saveDb(); return '';
+  },
+  chatRoomArchive(id, on) {
+    const room = chatRoom(id); if (!canRunRoom(S.me, room)) return 'Who opened the room, the Document Coordinator and managers archive it.';
+    if (room.std) return 'The rooms every project starts with are not archived.';
+    room.archived = !!on; chatLog(room.projectId, 'Chat room “' + room.name + '” ' + (on ? 'archived' : 'restored') + '.'); saveDb(); return '';
+  }
+});
+function chatCarry(next, cur) {
+  const has = new Set(next.projects.map(p => p.id)), num = id => parseInt(String(id).replace(/^\D+/, ''), 10) || 0, ns = next.seq || (next.seq = {}), cs = cur.seq || {};
+  if ((cur.chatMsgs || []).some(m => !has.has(m.projectId))) return 'This step would remove a project whose chat already has messages, and messages are permanent.';
+  const rooms = cur.chatRooms || [];
+  next.chatRooms = rooms.filter(r => has.has(r.projectId)).concat((next.chatRooms || []).filter(r => !rooms.some(x => x.id === r.id) && !cur.projects.some(p => p.id === r.projectId)));
+  next.chatMsgs = cur.chatMsgs || []; next.chatSeen = cur.chatSeen || {};
+  const later = (list, k) => list.filter(x => num(x.id) > (ns[k] || 0));
+  next.notifications = later(cur.notifications.filter(n => n.kind === 'Chat'), 'notification').concat(next.notifications.filter(n => !n.msgId || next.chatMsgs.some(m => m.id === n.msgId)));
+  next.activity = next.activity.concat(later(cur.activity.filter(a => a.chat), 'activity'));
+  ['chatroom', 'chatmsg', 'notification', 'activity'].forEach(k => { ns[k] = Math.max(ns[k] || 0, cs[k] || 0); });
+  return '';
+}
+const chatTime = at => fmtDate(at.slice(0, 10)) + ' ' + at.slice(11, 16);
+function chatText(m, p) {
+  let h = esc(m.text);
+  chatPeople(p).slice().sort((a, b) => b.name.length - a.name.length).forEach(u => { const k = '@' + esc(u.name); h = h.split(k).join('<b class="cat' + (u.id === S.me ? ' me' : '') + '">' + k + '</b>'); });
+  return h;
+}
+const chatShort = m => (m.text || (m.files || []).map(f => f.name).join(', ')).replace(/\s+/g, ' ').slice(0, 120);
+function chatFiles(m) {
+  const f = m.files || []; if (!f.length) return '';
+  const ph = f.filter(x => x.kind === 'photo'), other = f.filter(x => x.kind !== 'photo');
+  return (ph.length ? '<div class="photos">' + ph.map(x => '<figure class="ph" title="' + esc(x.name) + ' — the demo draws a stand-in picture"><pre class="ascii">' + esc(photoArtText(x.art != null ? x.art : photoArt(x.name))) + '</pre><figcaption>' + esc(x.name) + '</figcaption></figure>').join('') + '</div>' : '') +
+    other.map(x => '<div class="cfile">📄 <span class="grow">' + esc(x.name) + ' <span class="faint">' + fmtSize(x.size || 0) + '</span></span><button class="btn sm ghost" data-act="chat-dl" data-id="' + m.id + '" data-i="' + f.indexOf(x) + '">Download</button></div>').join('');
+}
+function chatMsgHtml(m, p, write) {
+  const own = m.by === S.me, left = own && write ? chatLeft(m) : 0, src = m.replyTo ? chatMsg(m.replyTo) : null;
+  return '<div class="cm' + (own ? ' own' : '') + (isCp(m.by) ? ' cp' : '') + '" id="cm-' + m.id + '">' +
+    (m.replyTo ? (src ? '<button class="cquote" data-act="chat-jump" data-id="' + src.id + '" title="Go to this message"><b>' + esc(uname(src.by)) + '</b> ' + esc(chatShort(src)) + '</button>' : '<div class="cquote gone">The original message was deleted by its author within 10 seconds.</div>') : '') +
+    (m.text ? '<div class="ctext">' + chatText(m, p) + '</div>' : '') + chatFiles(m) +
+    '<div class="cfoot"><b title="' + esc((user(m.by) || {}).role || '') + '">' + esc(uname(m.by)) + '</b>' + (chatOrg(m.by) ? ' · ' + esc(chatOrg(m.by)) : '') + ' · <span class="num">' + chatTime(m.at) + '</span>' +
+      (write ? ' · <button class="lnk2" data-act="chat-reply" data-id="' + m.id + '">Reply</button>' : '') +
+      (left ? '<span class="cedit" data-until="' + (m.ts + CHAT_EDIT_MS) + '"> · <button class="lnk2" data-act="chat-edit" data-id="' + m.id + '">Edit</button> · <button class="lnk2" data-act="chat-del" data-id="' + m.id + '">Delete</button> · <span class="num cleft">' + Math.ceil(left / 1000) + ' s</span></span>' : '') + '</div></div>';
+}
+const chatShown = room => chatMsgs(room.id).filter(m => qHit(UI.chat.q, [m.text, uname(m.by), chatOrg(m.by)].concat((m.files || []).map(f => f.name))));
+function chatCompHtml(room) {
+  const c = UI.chat, ed = c.edit ? chatMsg(c.edit) : null, re = c.reply ? chatMsg(c.reply) : null, k = room.id;
+  return (ed && ed.roomId === k ? '<div class="cbar"><span class="grow">Editing your message · <span class="num cleft" data-until="' + (ed.ts + CHAT_EDIT_MS) + '">' + Math.ceil(chatLeft(ed) / 1000) + ' s</span></span><button class="btn sm ghost" data-act="chat-cancel" aria-label="Cancel editing">✕</button></div>'
+      : re && re.roomId === k ? '<div class="cbar"><span class="grow">Reply to <b>' + esc(uname(re.by)) + '</b>: ' + esc(chatShort(re)) + '</span><button class="btn sm ghost" data-act="chat-cancel" aria-label="Cancel the reply">✕</button></div>' : '') +
+    (c.files.length ? '<div class="row wrap cstage">' + c.files.map((f, i) => '<span class="badge">' + (f.kind === 'photo' ? '🖼 ' : '📄 ') + esc(f.name) + ' <button class="lnk" data-act="chat-unstage" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">✕</button></span>').join('') + '</div>' : '') +
+    '<div id="chat-ment"></div>' +
+    '<textarea class="in" id="chat-text" rows="2" maxlength="4000" data-room="' + k + '" data-enter-mod="chat-send" aria-label="Message to ' + esc(room.name) + '" placeholder="Write a message… Ctrl+Enter sends · @ names a person">' + esc(c.draft[k] || '') + '</textarea>' +
+    '<div class="row wrap cbtns">' + (ed ? '' : '<label class="btn sm" title="Add photos">🖼 Photo<input type="file" hidden multiple accept="image/*" data-act-change="chat-attach" data-kind="photo"></label><label class="btn sm" title="Add files">📎 File<input type="file" hidden multiple data-act-change="chat-attach" data-kind="file"></label>') +
+      '<span class="grow small faint">Editable for 10 s after sending, then permanent.</span><button class="btn primary sm" data-act="chat-send" data-room="' + k + '">' + (ed ? 'Save' : 'Send') + '</button></div>';
+}
+function chatPane(p, room, ctx, back) {
+  if (!room) return '<div class="cpane"><div class="empty">No room yet. Open the first one on the left.</div></div>';
+  const cp = isCp(S.me), write = canWriteRoom(S.me, room), all = chatMsgs(room.id), ms = chatShown(room), nf = UI.chat.newFrom, run = canRunRoom(S.me, room), org = p.counterparty;
+  let day = '', split = false;
+  const body = ms.map(m => { const d = m.at.slice(0, 10); let h = '';
+    if (d !== day) { day = d; h += '<div class="cday"><span>' + (d === S.today ? 'Today' : fmtDate(d)) + '</span></div>'; }
+    if (!split && nf && nf.room === room.id && nf.me === S.me && m.n >= nf.n && m.by !== S.me) { split = true; h += '<div class="cnew"><span>New</span></div>'; }
+    return h + chatMsgHtml(m, p, write); }).join('');
+  const who = cp ? 'Read by the operator’s FPS users and ' + esc(user(S.me).org) + '.' : p.shared ? 'Read by all FPS users and <b>' + esc(org) + '</b>.' : 'Read by all FPS users.';
+  return '<section class="cpane" data-room="' + room.id + '" aria-label="Chat room ' + esc(room.name) + '"><div class="chead">' + back +
+      '<div class="grow"><b class="cname">' + esc(room.name) + '</b>' + (room.archived ? ' <span class="badge">archived</span>' : '') + '<div class="small faint">' + who + (room.createdBy ? ' Opened by ' + esc(chatWho(room.createdBy)) + '.' : '') + '</div></div>' +
+      '<input class="in sm csearch" data-f="chat.q" value="' + esc(UI.chat.q) + '" placeholder="Search this room" aria-label="Search this room">' +
+      exportMenu([['chat-xlsx', 'Excel', 'data-room="' + room.id + '"'], ['chat-pdf', 'PDF (print)', 'data-room="' + room.id + '"']], ms.length + ' message(s) of this room' + (ms.length < all.length ? ' as searched' : '') + '.', '', true) +
+      (run ? '<button class="btn sm ghost" data-act="chat-ren" data-id="' + room.id + '" title="Rename the room" aria-label="Rename the room">✎</button>' + (room.std ? '' : '<button class="btn sm ghost" data-act="chat-arch" data-id="' + room.id + '" data-on="' + (room.archived ? '0' : '1') + '">' + (room.archived ? 'Restore' : 'Archive') + '</button>') : '') + '</div>' +
+    (!cp && !p.shared && isActiveProject(p) ? '<div class="caution cwarn">Not shared yet. ' + (org ? '<b>' + esc(org) + '</b>' : 'The counterparty') + ' will see every message here once the project is shared.</div>' : '') +
+    '<div class="cmsgs" id="chat-msgs" tabindex="0" aria-label="Messages">' + (body || '<div class="empty">' + (all.length ? 'No message matches the search.' : 'No message yet. ' + (write ? 'Write the first one.' : '')) + '</div>') + '</div>' +
+    (write ? '<div class="ccomp" id="chat-comp">' + chatCompHtml(room) + '</div>' : '<div class="lock cwarn">🔒 ' + (room.archived ? 'This room is archived: read-only.' : 'The project is ' + esc(p.status.toLowerCase()) + ': its chat is read-only.') + '</div>') + '</section>';
+}
+function chatRoomList(p, cur, link, brief) {
+  const all = chatRooms(p.id), live = all.filter(r => !r.archived), old = all.filter(r => r.archived);
+  const item = r => { const ms = chatMsgs(r.id), last = ms[ms.length - 1], n = r.archived ? 0 : chatUnread(r.id);
+    return link(r, 'croom' + (cur && cur.id === r.id ? ' on' : '') + (n ? ' unread' : ''), '<span class="grow"><span class="cr1">' + esc(r.name) + '</span>' + (brief ? '' : '<span class="cr2">' + (last ? esc(uname(last.by).split(' ')[0]) + ': ' + esc(chatShort(last)) : 'No message yet') + '</span>') + '</span>' + (n ? '<span class="badge b-solid-red" title="Unread messages">' + n + '</span>' : '')); };
+  return live.map(item).join('') + (old.length ? '<div class="small faint cold">Archived</div>' + old.map(item).join('') : '') +
+    (canChat(S.me, p) ? '<div class="row cadd"><input class="in sm grow" id="chat-newroom" data-enter="chat-room-new" maxlength="60" placeholder="New room (Enter)" aria-label="New room name"><button class="btn sm" data-act="chat-room-new" data-pid="' + p.id + '" title="Open a room, for example “AD status”">+</button></div>' : '');
+}
+const chatPick = (p, id) => { const rs = chatRooms(p.id); return rs.find(r => r.id === id) || rs.find(r => !r.archived) || rs[0] || null; };
+const chatLinkTo = base => (r, cls, inner) => '<a class="' + cls + '" href="' + base + r.id + '">' + inner + '</a>';
+function chatTab(p, x) {
+  const base = '#/app/project/' + p.id + '/chat/', room = chatPick(p, x);
+  return '<div class="chatw tab' + (x ? ' picked' : '') + '"><div class="crooms"><div class="chead"><b class="grow">Rooms</b><a class="small" href="#/app/messages/' + p.id + (room ? '/' + room.id : '') + '">All projects ›</a></div><div class="cscroll">' + chatRoomList(p, room, chatLinkTo(base)) + '</div></div>' +
+    chatPane(p, room, 'tab', '<a class="btn sm cback" href="' + base.slice(0, -1) + '" aria-label="Back to the rooms">‹</a>') + '</div>';
+}
+function viewMessages(r) {
+  const f = listArea('chl', { q: '', type: '', show: '', scope: '' }, 'last', -1), last = p => (S.db.chatMsgs || []).filter(m => m.projectId === p.id).reduce((a, m) => m.at > a ? m.at : a, '0');
+  const all = S.db.projects.filter(p => canSeeProject(S.me, p) && chatRooms(p.id).length && (f.scope === 'ALL' || isActiveProject(p)));
+  const list = sortBy(all.filter(p => (!f.type || p.type === f.type) && (f.show !== 'UNREAD' || chatUnreadP(p.id) > 0 || p.id === r.id) && qHit(f.q, [pLabelLong(p), p.lessor, p.counterparty].concat(chatRooms(p.id).map(x => x.name)))), 'chl', { last, reg: p => lc(pLabel(p)), unread: p => chatUnreadP(p.id) });
+  const asked = r.id ? project(r.id) : null, p = asked && canSeeProject(S.me, asked) ? asked : r.id ? null : list[0];
+  const room = p ? chatPick(p, r.sub) : null;
+  const groups = list.map(q => { const open = UI.chat.open[q.id] != null ? UI.chat.open[q.id] : !!p && q.id === p.id, n = chatUnreadP(q.id);
+    return '<button class="cproj' + (p && q.id === p.id ? ' on' : '') + '" data-act="chat-proj" data-id="' + q.id + '" data-open="' + (open ? 1 : 0) + '" aria-expanded="' + open + '"><span class="car">' + (open ? '▾' : '▸') + '</span><span class="band2 t-' + q.type + '"></span><span class="grow">' + esc(pLabel(q)) + ' <span class="small faint">' + esc(PROJECT_TYPES[q.type].label) + (isClosedProject(q) ? ' · ' + q.status.toLowerCase() : '') + '</span></span>' + (n ? '<span class="badge b-solid-red">' + n + '</span>' : '') + '</button>' +
+      (open ? chatRoomList(p && q.id === p.id ? q : Object.assign({}, q, { status: 'COMPLETED' }), p && q.id === p.id ? room : null, chatLinkTo('#/app/messages/' + q.id + '/')) : ''); }).join('');
+  return '<div class="page wide cpage"><div class="row mb"><h2 class="grow">Messages</h2>' + (p ? lnk('#/app/project/' + p.id, 'Open project ' + esc(pLabel(p)) + ' ›') : '') + '</div>' +
+    filterBar('chl', fsearch('chl.q', f.q, 'aircraft, lessor or room') + fsel('chl.show', 'Show', opts([['UNREAD', 'With unread messages']], f.show, 'All')) + fsel('chl.type', 'Project Type', opts(TYPE_KEYS.map(k => [k, PROJECT_TYPES[k].label]), f.type, 'Any')) +
+      fsel('chl.scope', 'Projects', opts([['ALL', 'Active + closed']], f.scope, 'Active')) + fsel('chl.sort', 'Sort', opts([['last', 'Latest message'], ['unread', 'Unread'], ['reg', 'Registration']], f.sort)) +
+      '<button class="btn sm ghost" data-act="sort" data-area="chl" data-col="' + f.sort + '" title="Reverse the order">' + (f.dir > 0 ? '▲' : '▼') + '</button>', list.length, all.length) +
+    '<div class="chatw full' + (r.sub ? ' picked' : '') + '"><div class="crooms"><div class="cscroll">' + (groups || '<div class="empty">No project matches. Clear a filter.</div>') + '</div></div>' +
+    (p ? chatPane(p, room, 'page', '<a class="btn sm cback" href="#/app/messages/' + p.id + '" aria-label="Back to the rooms">‹</a>') : '<div class="cpane"><div class="empty">' + (r.id ? 'This chat is not open to you.' : 'No chat to show.') + '</div></div>') + '</div></div>';
+}
+Object.assign(VIEWS, { messages: viewMessages });
+Object.assign(PTAB_EXTRA, { chat: chatTab });
+function chatPopHtml(r) {
+  const p = r.area === 'app' && r.page === 'project' ? project(r.id) : null;
+  if (!p || r.sub === 'chat' || !canSeeProject(S.me, p) || !chatRooms(p.id).length) return '';
+  const n = isActiveProject(p) ? chatUnreadP(p.id) : 0, c = UI.chat;
+  if (!c.pop) return '<button class="chatfab" data-act="chat-pop" title="Chat of ' + esc(pLabel(p)) + '" aria-label="Open the chat of ' + esc(pLabel(p)) + (n ? ', ' + n + ' unread' : '') + '">💬 Chat' + (n ? '<span class="badge b-solid-red">' + n + '</span>' : '') + '</button>';
+  const room = chatPick(p, c.popRoom[p.id]);
+  return '<div class="chatpop" role="dialog" aria-label="Chat of ' + esc(pLabel(p)) + '"><div class="cpoph"><b class="grow">Chat · ' + esc(pLabel(p)) + '</b><button class="btn sm" data-act="chat-expand" data-pid="' + p.id + '" data-room="' + (room ? room.id : '') + '" title="Close this window and open the Messages page">⤢ Full page</button><button class="btn sm" data-act="chat-pop" title="Close (Esc)" aria-label="Close the chat window">✕</button></div>' +
+    '<div class="chatw pop' + (c.popPicked ? ' picked' : '') + '"><div class="crooms"><div class="cscroll">' + chatRoomList(p, room, (x, cls, inner) => '<button class="' + cls + '" data-act="chat-pop-room" data-pid="' + p.id + '" data-id="' + x.id + '">' + inner + '</button>', true) + '</div></div>' +
+    chatPane(p, room, 'pop', '<button class="btn sm cback" data-act="chat-pop-back" aria-label="Back to the rooms">‹</button>') + '</div></div>';
+}
+function chatPopDraw(r) {
+  let h = document.getElementById('chatpop'); if (!h) { h = document.createElement('div'); h.id = 'chatpop'; document.body.appendChild(h); }
+  h.innerHTML = chatPopHtml(r); document.body.classList.toggle('haschat', !!h.innerHTML); document.body.classList.toggle('chaton', !!document.querySelector('.cpane[data-room]'));
+}
+let chatTmr = null, chatRoomShown = '';
+function chatScroll(target) {
+  const box = document.getElementById('chat-msgs'); if (!box) return;
+  const el = target ? document.getElementById('cm-' + target) : null;
+  if (!el) { box.scrollTop = box.scrollHeight; return; }
+  box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 60; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 2400);
+}
+function chatTick() {
+  const els = document.querySelectorAll('[data-until]'); let live = 0;
+  els.forEach(el => { const left = +el.dataset.until - Date.now(), t = el.classList.contains('cleft') ? el : el.querySelector('.cleft'); if (left > 0) { live++; t.textContent = Math.ceil(left / 1000) + ' s'; } else if (el.classList.contains('cedit')) el.remove(); });
+  const c = UI.chat, m = c.edit ? chatMsg(c.edit) : null;
+  if (c.edit && (!m || !chatLeft(m))) {
+    const cur = m ? (c.draft[m.roomId] || '') : ''; if (m) c.draft[m.roomId] = cur.trim() === m.text ? c.stash : cur;
+    c.edit = ''; c.stash = ''; chatCompDraw(true); toast('The 10 seconds are over: the message stays as it was sent.' + (m && c.draft[m.roomId] ? ' Your text is still in the box.' : ''), true);
+  }
+  if (!live) { clearInterval(chatTmr); chatTmr = null; }
+}
+function chatAfterRender(r) {
+  chatPopDraw(r);
+  const pane = document.querySelector('.cpane[data-room]'); if (!pane || !pane.offsetParent && getComputedStyle(pane).position !== 'fixed') { chatRoomShown = ''; return; }
+  const rid = pane.dataset.room, key = S.me + ':' + rid;
+  if (chatRoomShown !== key) {
+    chatRoomShown = key; const s = chatSeenOf(S.me, rid), first = chatMsgs(rid).find(m => m.n > s && m.by !== S.me);
+    UI.chat.newFrom = first ? { room: rid, me: S.me, n: first.n } : null;
+    if (UI.chat.room !== rid || UI.chat.me !== S.me) { const c = UI.chat; if (c.edit) { const m = chatMsg(c.edit); if (m) c.draft[m.roomId] = c.stash; } if (c.me && c.me !== S.me) c.draft = {}; Object.assign(c, { room: rid, me: S.me, reply: '', edit: '', stash: '', files: [], q: '' }); }
+    if (chatMarkSeen(rid)) saveDb();
+    render(); return;
+  }
+  if (chatMarkSeen(rid)) { saveDb(); renderNav(r); }
+  chatScroll(r.page === 'messages' && r.x && UI.chat.hit !== r.x ? (UI.chat.hit = r.x) : '');
+  if (!chatTmr && document.querySelector('[data-until]')) chatTmr = setInterval(chatTick, 250);
+}
+AFTER_RENDER.push(chatAfterRender);
+function chatCompDraw(focus) {
+  const h = document.getElementById('chat-comp'), pane = h && h.closest('.cpane'); if (!h) return;
+  h.innerHTML = chatCompHtml(chatRoom(pane.dataset.room)); UI.chat.ment = null; if (focus) chatFocus();
+  if (!chatTmr && document.querySelector('[data-until]')) chatTmr = setInterval(chatTick, 250);
+}
+function chatFocus() { const t = document.getElementById('chat-text'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+function chatMentFind(t) {
+  const m = /(^|[\s(])@([^@\n]{0,30})$/.exec(t.value.slice(0, t.selectionStart)); if (!m) return null;
+  const room = chatRoom(t.dataset.room), q = lc(m[2]), list = chatPeople(project(room.projectId)).filter(u => u.id !== S.me && lc(u.name).split(' ').concat(lc(u.name)).some(w => w.indexOf(q) === 0)).slice(0, 6);
+  return list.length ? { from: t.selectionStart - m[2].length - 1, to: t.selectionStart, list, i: 0 } : null;
+}
+function chatMentDraw() {
+  const h = document.getElementById('chat-ment'), w = UI.chat.ment; if (!h) return;
+  h.innerHTML = w ? '<div class="cment" role="listbox">' + w.list.map((u, i) => '<button role="option" class="' + (i === w.i ? 'on' : '') + '" data-act="chat-ment" data-i="' + i + '">' + esc(u.name) + ' <span class="small faint">' + esc(u.org || u.role) + '</span></button>').join('') + '</div>' : '';
+}
+function chatMentPick(i) {
+  const w = UI.chat.ment, t = document.getElementById('chat-text'); if (!w || !t) return; const name = '@' + w.list[i].name + ' ';
+  t.value = t.value.slice(0, w.from) + name + t.value.slice(w.to); UI.chat.draft[t.dataset.room] = t.value; UI.chat.ment = null; chatMentDraw(); t.focus(); t.setSelectionRange(w.from + name.length, w.from + name.length);
+}
+document.addEventListener('input', ev => { const t = ev.target; if (!t || t.id !== 'chat-text') return; UI.chat.draft[t.dataset.room] = t.value; UI.chat.ment = chatMentFind(t); chatMentDraw(); });
+document.addEventListener('keydown', ev => {
+  const t = ev.target, w = UI.chat.ment, stop = () => { ev.preventDefault(); ev.stopPropagation(); };
+  if (t && t.id === 'chat-text' && w && !ev.ctrlKey && !ev.metaKey) {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { stop(); w.i = (w.i + (ev.key === 'ArrowDown' ? 1 : -1) + w.list.length) % w.list.length; chatMentDraw(); return; }
+    if (ev.key === 'Enter' || ev.key === 'Tab') { stop(); chatMentPick(w.i); return; }
+    if (ev.key === 'Escape') { stop(); UI.chat.ment = null; chatMentDraw(); return; }
+  }
+  if (ev.key !== 'Escape' || document.querySelector('#modal .overlay')) return;
+  if (t && t.id === 'chat-text' && (UI.chat.edit || UI.chat.reply)) { stop(); ACT['chat-cancel'](); return; }
+  if (UI.chat.pop && t && t.closest && t.closest('.chatpop')) { stop(); ACT['chat-pop'](); }
+}, true);
+function chatAoa(room) {
+  return [['Date / time', 'Name', 'Organisation', 'Message', 'Reply to', 'Attachments']].concat(chatShown(room).map(m => { const s = m.replyTo ? chatMsg(m.replyTo) : null;
+    return [m.at.replace('T', ' '), uname(m.by), chatOrg(m.by), m.text, s ? uname(s.by) + ': ' + chatShort(s) : '', (m.files || []).map(f => f.name).join(', ')]; }));
+}
+Object.assign(ACT, {
+  'chat-pop': () => { const c = UI.chat; c.pop = !c.pop; c.popPicked = false; render(); if (c.pop) chatFocus(); },
+  'chat-pop-room': el => { UI.chat.popRoom[el.dataset.pid] = el.dataset.id; UI.chat.popPicked = true; render(); chatFocus(); },
+  'chat-pop-back': () => { UI.chat.popPicked = false; render(); },
+  'chat-expand': el => { UI.chat.pop = false; location.hash = '#/app/messages/' + el.dataset.pid + (el.dataset.room ? '/' + el.dataset.room : ''); },
+  'chat-proj': el => { UI.chat.open[el.dataset.id] = el.dataset.open !== '1'; render(); },
+  'chat-send': el => {
+    const t = document.getElementById('chat-text'), c = UI.chat, rid = el.dataset.room || (t && t.dataset.room); if (!t) return;
+    if (c.edit) { const e = A.chatEdit(c.edit, t.value); if (e) { toast(e, true); return; } c.draft[rid] = c.stash; c.edit = ''; c.stash = ''; }
+    else { const res = A.chatSend(rid, t.value, c.reply, c.files); if (res.err) { toast(res.err, true); return; } c.draft[rid] = ''; c.reply = ''; c.files = []; c.q = ''; }
+    c.ment = null; render(); chatFocus();
+  },
+  'chat-reply': el => { const c = UI.chat; if (c.edit) ACT['chat-cancel'](); c.reply = el.dataset.id; chatCompDraw(true); },
+  'chat-edit': el => { const c = UI.chat, m = chatMsg(el.dataset.id); if (!m || !chatLeft(m)) { toast('The 10 seconds are over — the message stays as it was sent.', true); return; } c.stash = c.draft[m.roomId] || ''; c.reply = ''; c.edit = m.id; c.draft[m.roomId] = m.text; chatCompDraw(true); },
+  'chat-cancel': () => { const c = UI.chat, m = c.edit ? chatMsg(c.edit) : null; if (m) c.draft[m.roomId] = c.stash; c.edit = ''; c.reply = ''; c.stash = ''; chatCompDraw(true); },
+  'chat-del': el => { const c = UI.chat, id = el.dataset.id, e = A.chatDelete(id); if (e) { toast(e, true); return; } if (c.edit === id) { c.edit = ''; c.draft[el.closest('.cpane').dataset.room] = c.stash; c.stash = ''; } if (c.reply === id) c.reply = ''; render(); chatFocus(); toast('Message deleted.'); },
+  'chat-jump': el => { if (!document.getElementById('cm-' + el.dataset.id)) { UI.chat.q = ''; render(); } chatScroll(el.dataset.id); },
+  'chat-unstage': el => { UI.chat.files.splice(+el.dataset.i, 1); chatCompDraw(true); },
+  'chat-ment': el => chatMentPick(+el.dataset.i),
+  'chat-dl': el => { const m = chatMsg(el.dataset.id), f = m.files[+el.dataset.i], a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['FPS demo placeholder for "' + f.name + '"\nSent by ' + chatWho(m.by) + ' at ' + m.at + '\n'], { type: 'text/plain' })); a.download = f.name + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
+  'chat-room-new': el => {
+    const pid = el.dataset.pid, res = A.chatRoomNew(pid, val('chat-newroom')); if (res.err) { toast(res.err, true); return; }
+    toast('Room opened. Everyone on the project sees it.'); if (UI.chat.pop && route().page === 'project') { UI.chat.popRoom[pid] = res.id; UI.chat.popPicked = true; render(); chatFocus(); }
+    else location.hash = (route().page === 'messages' ? '#/app/messages/' + pid + '/' : '#/app/project/' + pid + '/chat/') + res.id;
+  },
+  'chat-ren': el => { const room = chatRoom(el.dataset.id), name = prompt('Rename the room “' + room.name + '”:', room.name); if (name != null) done(A.chatRoomRename(room.id, name)); },
+  'chat-arch': el => { const on = el.dataset.on === '1'; done(A.chatRoomArchive(el.dataset.id, on), on ? 'Room archived: read-only, its messages stay.' : 'Room restored.'); },
+  'chat-xlsx': el => { const room = chatRoom(el.dataset.room), p = project(room.projectId); xlsxDownload('FPS_chat_' + xlsxSafe(pLabel(p) + '_' + room.name) + '_' + S.today + '.xlsx', [['Chat', chatAoa(room), [17, 22, 22, 80, 40, 30]]]); },
+  'chat-pdf': el => { const room = chatRoom(el.dataset.room), p = project(room.projectId); aoaPdf('Chat — ' + room.name, pLabelLong(p) + ' · ' + (chatAoa(room).length - 1) + ' message(s)' + (UI.chat.q ? ' matching “' + UI.chat.q + '”' : ''), [['', chatAoa(room)]], true); },
+  'st-chat-add': () => { if (!mgrGuard()) return; const n = (val('st-chat-name') || '').trim(); if (!n) { toast('Type the room name first.', true); return; } if (S.db.chatTpl.some(t => lc(t.name) === lc(n))) { toast('That room is already in the list.', true); return; } S.db.chatTpl.push({ id: nextIdIn(S.db.chatTpl, 'ct'), name: n }); saveDb(); render(); toast('New projects start with “' + n + '” too.'); },
+  'st-chat-del': el => { if (!mgrGuard()) return; S.db.chatTpl = S.db.chatTpl.filter(t => t.id !== el.dataset.id); saveDb(); render(); toast('Removed from the template. Existing projects keep their rooms.'); },
+  'st-chat-move': el => { if (!mgrGuard()) return; const T = S.db.chatTpl, i = T.findIndex(t => t.id === el.dataset.id), j = i + (+el.dataset.d); if (j < 0 || j >= T.length) return; [T[i], T[j]] = [T[j], T[i]]; saveDb(); render(); }
+});
+Object.assign(CHG, {
+  'chat-attach': el => { Array.from(el.files).forEach(f => { const photo = el.dataset.kind === 'photo'; UI.chat.files.push({ name: f.name, size: f.size, kind: photo ? 'photo' : 'file', art: photo ? photoArt(f.name) : null }); }); el.value = ''; chatCompDraw(true); },
+  'st-chat-ren': el => { if (!mgrGuard()) { render(); return; } const t = byId(S.db.chatTpl, el.dataset.id), v = el.value.trim(); if (v && !S.db.chatTpl.some(x => x !== t && lc(x.name) === lc(v))) { t.name = v; saveDb(); } else if (v !== t.name) toast('Give the room a name of its own.', true); render(); }
+});
+function stChat() {
+  const T = S.db.chatTpl || [];
+  return '<div class="note">Every new project starts with these chat rooms, whatever its type. A change here reaches projects started afterwards; existing projects keep their rooms, and people open more rooms in the project itself.</div>' +
+    '<div class="panel" style="max-width:640px"><div class="ph"><h3 class="grow">Chat rooms of a new project</h3></div><table class="t"><tbody>' +
+    (T.length ? T.map((t, i) => '<tr><td class="num faint" style="width:30px">' + (i + 1) + '</td><td><input class="in" data-act-change="st-chat-ren" data-id="' + t.id + '" value="' + esc(t.name) + '" aria-label="Room name"></td><td class="r nowrap"><button class="btn sm ghost" data-act="st-chat-move" data-id="' + t.id + '" data-d="-1" aria-label="Move up"' + (i ? '' : ' disabled') + '>↑</button><button class="btn sm ghost" data-act="st-chat-move" data-id="' + t.id + '" data-d="1" aria-label="Move down"' + (i < T.length - 1 ? '' : ' disabled') + '>↓</button><button class="btn sm ghost" data-act="st-chat-del" data-id="' + t.id + '" aria-label="Remove ' + esc(t.name) + '">✕</button></td></tr>').join('') : '<tr><td class="empty">No room: new projects start without a chat room until someone opens one.</td></tr>') +
+    '</tbody></table><div class="pb"><div class="row"><input class="in grow" id="st-chat-name" maxlength="60" placeholder="New room — Enter" data-enter="st-chat-add"><button class="btn sm" data-act="st-chat-add">Add</button></div></div></div>';
+}
+function chatSeed(db, sid) {
+  const today = db.meta.generatedAt; db.chatTpl = CHAT_ROOMS_STD.map((name, i) => ({ id: 'ct' + (i + 1), name })); db.chatRooms = []; db.chatMsgs = []; db.chatSeen = {};
+  db.projects.forEach(p => chatSeedRooms(db, p, () => sid('chatroom', 'cr'), p.createdAt));
+  const reg = (r, msn) => db.projects.find(p => (r ? p.registration === r : p.msn === msn) && ['COMPLETED', 'CANCELLED'].indexOf(p.status) < 0);
+  const ph = (name, i) => ({ name, size: 1480000 + i * 90000, kind: 'photo', art: i }), fl = (name, size) => ({ name, size, kind: 'file', art: null });
+  const say = (p, roomName, by, lines) => {
+    if (!p) return; let room = db.chatRooms.find(r => r.projectId === p.id && r.name === roomName);
+    if (!room) { room = { id: sid('chatroom', 'cr'), projectId: p.id, name: roomName, std: false, createdBy: by, at: addDays(today, lines[0][0]), archived: false }; db.chatRooms.push(room); }
+    const ids = [];
+    lines.forEach(l => { const id = sid('chatmsg', 'cm'); ids.push(id); db.chatMsgs.push({ id, n: db.seq.chatmsg, roomId: room.id, projectId: p.id, by: l[2], text: l[3], at: addDays(today, l[0]) + 'T' + l[1], ts: 0, replyTo: l[4] ? ids[l[4] - 1] : '', files: l[5] || [] }); });
+    return room;
+  };
+  const red = reg('XX-FPA'), sale = reg('XX-FPK'), neu = reg('', '11872'), own = reg('XX-FPB');
+  say(red, 'General', '', [
+    [-9, '09:12', 'u1', 'Good morning all. This chat replaces our long e-mail chains for the redelivery. Please keep findings in the OIL and use the rooms for everything around them.'],
+    [-9, '10:05', 'c1', 'Thank you Selin, much easier. Our inspection team will be two people: one for records, one for the aircraft.', 1],
+    [-9, '10:20', 'u1', 'Perfect. @Emre Yıldız will arrange the hangar passes. Could you send the passport names two weeks before?', 2],
+    [-8, '08:47', 'c1', 'Names attached. Arrival on Monday morning, first meeting at 10:00 if that suits you.', 3, [fl('Visitor_list.pdf', 84000)]],
+    [-8, '09:02', 'u2', 'Received, passes are requested. Meeting room 2 is booked from 10:00.', 4],
+    [-1, '16:35', 'c1', '@Selin Aydın can we confirm the date of the demo flight this week? Our pilot needs to plan the trip.']]);
+  say(red, 'Documents', '', [
+    [-6, '11:14', 'c1', 'We are missing the back-to-birth trace for two LLPs on engine 2. Is it in the index already?'],
+    [-6, '13:40', 'u7', 'Not yet. The shop sent only the last visit; I asked for the earlier release certificates.', 1],
+    [-4, '09:25', 'u7', 'Certificates arrived. Scan attached, I will set the item to RECEIVED in the document index today.', 1, [fl('ENG2_LLP_release_certificates.pdf', 2350000)]],
+    [-4, '15:02', 'c1', 'Thank you. One page is hard to read (page 7), a new scan would help.', 3],
+    [-2, '10:11', 'u7', 'New scan of page 7 attached.', 4, [fl('ENG2_LLP_page7_rescan.pdf', 410000)]]]);
+  say(red, 'Physical', '', [
+    [-5, '14:20', 'u8', 'Walk-around finished on the left side. Two dents near the cargo door, both inside limits. Photos below.', 0, [ph('LH_fuselage_cargo_door_1.jpg', 0), ph('LH_fuselage_cargo_door_2.jpg', 2)]],
+    [-5, '15:08', 'c1', 'Please add the dent and buckle chart reference for both, then it is fine for us.', 1],
+    [-3, '09:50', 'u8', 'Chart updated, references are in the finding.', 2],
+    [-1, '17:12', 'c1', 'Seen, thank you. Can we look at the engine 1 fan blades together tomorrow?', 3]]);
+  say(red, 'AD status', 'c1', [
+    [-3, '10:30', 'c1', 'I opened this room for the AD status only, so the other rooms stay short.'],
+    [-3, '11:18', 'u7', 'Good idea. The signed list follows on Thursday; repetitive ADs come with their last accomplishment sheets.', 1],
+    [-1, '14:05', 'c1', 'Understood. Please mark the ones done by alternative method of compliance, our authority asks for the approval letters.', 2]]);
+  say(sale, 'General', '', [
+    [-7, '10:00', 'u9', 'Welcome to the chat of this sale. @Tomas Reyes your team has access to this project from today.'],
+    [-7, '12:31', 'c2', 'Thanks Deniz. First question: is the cabin sold as it is, or with the new seat covers?', 1],
+    [-6, '08:55', 'u9', 'As it is. The seat covers are listed as an option in the agreement notes, I will send you the price.', 2],
+    [-2, '16:20', 'c2', 'We take the option. Please send the updated specification.', 3]]);
+  say(sale, 'Documents', '', [
+    [-3, '09:15', 'c2', 'Could you share the last C-check work package? A summary is enough for now.'],
+    [-2, '10:42', 'u3', 'Summary attached, the full package is on its way.', 1, [fl('C_check_summary.pdf', 960000)]]]);
+  say(neu, 'General', '', [
+    [-6, '07:50', 'c3', 'Dear team, the ground check starts next week. Your inspectors can come two days earlier to prepare.'],
+    [-6, '09:33', 'u6', 'Great, @Can Aksoy and I will be there.', 1],
+    [-1, '13:27', 'c3', 'Badges are ready at the delivery centre reception.', 2]]);
+  say(neu, 'Physical', '', [
+    [-2, '15:45', 'u8', 'Paint check: small run under the right wing root, photo attached.', 0, [ph('RH_wing_root_paint.jpg', 0)]],
+    [-1, '08:20', 'c3', 'The paint shop will correct it tonight.', 1]]);
+  say(own, 'Documents', '', [
+    [-3, '11:05', 'u9', 'Status meeting moved to Wednesday 14:00. Please have the HT component list ready.'],
+    [-3, '11:40', 'u10', 'Will do.', 1]]);
+  db.users.forEach(u => { const s = db.chatSeen[u.id] = {}; db.chatRooms.forEach(r => { const ms = db.chatMsgs.filter(m => m.roomId === r.id); if (!ms.length) return; const last = ms[ms.length - 1], other = (u.kind === 'COUNTERPARTY') !== /^c/.test(last.by); s[r.id] = other && last.at.slice(0, 10) >= addDays(today, -2) ? last.n - 1 : last.n; }); });
+  const m = red && db.chatMsgs.filter(x => x.projectId === red.id && x.by === 'c1' && x.text.indexOf('@Selin') === 0)[0];
+  if (m) { const room = db.chatRooms.find(r => r.id === m.roomId); db.seq.notification = (db.seq.notification || 0) + 1; db.notifications.push({ id: 'n' + db.seq.notification, userId: 'u1', kind: 'Chat', text: 'Claire Dunmore (Aerolease Capital) mentioned you in “' + room.name + '” on ' + red.registration + ': “' + m.text + '”', route: '#/app/messages/' + red.id + '/' + room.id + '/' + m.id, at: m.at, read: false, msgId: m.id }); }
+}
+'use strict';
 UI.st = { bt: 'bt1', ptype: 'REDELIVERY', cl: 'clt1' };
-const SETTINGS_TABS = [['tasks', 'Task templates'], ['bible', 'Document index templates'], ['checklists', 'Checklists & reference lists'], ['users', 'Users'], ['database', 'Database']];
+const SETTINGS_TABS = [['tasks', 'Task templates'], ['bible', 'Document index templates'], ['checklists', 'Checklists & reference lists'], ['chat', 'Chat rooms'], ['users', 'Users'], ['database', 'Database']];
 function nextIdIn(list, pre) { let n = 0; list.forEach(x => { const m = new RegExp('^' + pre + '(\\d+)$').exec(x.id); if (m) n = Math.max(n, +m[1]); }); return pre + (n + 1); }
 function viewSettings(r) {
   const tab = SETTINGS_TABS.some(t => t[0] === r.id) ? r.id : 'tasks';
-  const body = tab === 'tasks' ? viewTemplates() : tab === 'bible' ? stBible() : tab === 'checklists' ? stChecklists() + refListsHtml() : tab === 'users' ? stUsers()
+  const body = tab === 'tasks' ? viewTemplates() : tab === 'bible' ? stBible() : tab === 'checklists' ? stChecklists() + refListsHtml() : tab === 'chat' ? stChat() : tab === 'users' ? stUsers()
     : viewDatabase().replace(/^<div class="page">/, '').replace(/<\/div>$/, '');
   return '<div class="page"><div class="row mb"><h2 class="grow">Settings</h2><span class="badge b-green">Manager perspective</span></div>' +
     '<div class="tabs">' + SETTINGS_TABS.map(t => '<button class="' + (t[0] === tab ? 'on' : '') + '" data-act="go" data-href="#/app/settings/' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
