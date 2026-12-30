@@ -2868,7 +2868,7 @@ const SCHEMA = {
   checklists: ['Project checklists. Marks + − ? ! per mark column; an item can link to an OIL finding.', [['id / projectId / name', '', ''], ['templateId / findingType', 'FK / enum', 'Template used (empty = blank or Excel import); DOCUMENT or PHYSICAL'], ['cols[]', 'id, name, cp', 'Mark columns; cp = reserved for the counterparty'], ['cpVisible', 'bool', 'The counterparty sees it (when the project is shared) and fills in only its own column'], ['rows[]', 'type head|item, text, marks{col:mark}, note, cpNote, oilId', 'A flat list; items belong to the heading above them'], ['groupId', 'FK → clGroups', 'Empty = Ungrouped']]],
   clGroups: ['Checklist groups of a project, shared by everyone on it.', [['id / projectId / name', '', 'A checklist is in one group or Ungrouped']]],
   chatRooms: ['Chat rooms of a project. Every person who sees the project reads and writes in all of them; the counterparty only while the project is shared.', [['id / projectId / name', '', 'Name unique within the project'], ['std', 'bool', 'Came from the template (Settings › Chat rooms); never archived'], ['createdBy / at', 'FK / date', 'Who opened it; empty for template rooms'], ['archived', 'bool', 'Read-only; can be restored. Rooms are never deleted']]],
-  chatMsgs: ['Chat messages. The author may edit or delete a message for 10 seconds; afterwards it is permanent for everybody.', [['id / roomId / projectId', '', ''], ['n', 'int', 'Rising number, used for unread counts'], ['by', 'FK → users', 'Shown under the message with the organisation of a counterparty person'], ['text', 'string', 'Up to 4000 characters; @Name notifies that person'], ['at / ts', 'datetime / ms', 'Sent at; ts starts the 10 seconds (server clock in the real system)'], ['replyTo', 'FK → chatMsgs', 'Message of the same room it answers'], ['files[]', 'name, size, kind photo|file', 'The demo keeps name and size and draws a stand-in photo']]],
+  chatMsgs: ['Chat messages. The author may edit or delete a message for 10 seconds; afterwards it is permanent for everybody.', [['id / roomId / projectId', '', ''], ['n', 'int', 'Rising number, used for unread counts'], ['by', 'FK → users', 'Shown under the message with the organisation of a counterparty person'], ['text', 'string', 'Up to 4000 characters'], ['tags[]', 'FK → users', 'People picked from the @ list; they are notified'], ['at / ts', 'datetime / ms', 'Sent at; ts starts the 10 seconds (server clock in the real system)'], ['replyTo', 'FK → chatMsgs', 'Message of the same room it answers'], ['files[]', 'name, size, kind photo|file', 'The demo keeps name and size and draws a stand-in photo']]],
   chatSeen: ['Last message each person has read, per room.', [['userId', 'FK', ''], ['roomId → n', 'map', 'Messages with a higher n are unread']]],
   chatTpl: ['Rooms a new project starts with, kept by managers.', [['id / name', '', 'General, Documents, Physical in the sample']]],
   clTplGroups: ['Groups of checklist templates kept by managers; adding a group to a project makes one checklist per template.', [['id / name', '', ''], ['tplIds[]', 'FK → clTemplates', 'A template can be in several groups']]],
@@ -5856,7 +5856,7 @@ Object.assign(ACT, { 'digest-open': () => { UI.modal = { kind: 'digest' }; rende
 'use strict';
 const CHAT_EDIT_MS = 10000;
 const CHAT_ROOMS_STD = ['General', 'Documents', 'Physical'];
-UI.chat = { q: '', reply: '', edit: '', stash: '', files: [], draft: {}, pop: false, popRoom: {}, popPicked: false, open: {}, newFrom: null, ment: null };
+UI.chat = { q: '', reply: '', edit: '', stash: '', files: [], draft: {}, picked: {}, stashPicked: [], pop: false, popRoom: {}, popPicked: false, open: {}, newFrom: null, ment: null };
 const chatRooms = pid => (S.db.chatRooms || []).filter(r => r.projectId === pid);
 const chatRoom = id => byId(S.db.chatRooms || [], id);
 const chatMsgs = rid => (S.db.chatMsgs || []).filter(m => m.roomId === rid);
@@ -5878,17 +5878,7 @@ function chatMarkSeen(rid) {
   S.db.chatSeen = S.db.chatSeen || {}; (S.db.chatSeen[S.me] = S.db.chatSeen[S.me] || {})[rid] = n; return true;
 }
 const chatFold = s => String(s || '').split('').map(c => c === 'ı' || c === 'İ' ? 'i' : (c.normalize('NFD')[0] || c).toLowerCase()[0] || c).join('');
-function chatTags(text, p) {
-  const t = chatFold(text), ppl = chatPeople(p).map(u => ({ id: u.id, full: chatFold(u.name), parts: chatFold(u.name).split(' ') })).sort((a, b) => b.full.length - a.full.length), out = [], isL = c => !!c && /[\p{L}\p{N}_]/u.test(c);
-  for (let i = t.indexOf('@'); i > -1; i = t.indexOf('@', i + 1)) {
-    if (isL(t[i - 1])) continue;
-    let hit = ppl.find(u => t.startsWith(u.full, i + 1) && !isL(t[i + 1 + u.full.length])), len = hit ? hit.full.length : 0;
-    if (!hit) { let j = i + 1; while (isL(t[j])) j++; const word = t.slice(i + 1, j), same = word ? ppl.filter(u => u.parts.indexOf(word) > -1) : []; if (same.length === 1) { hit = same[0]; len = word.length; } }
-    if (hit) out.push([i, i + 1 + len, hit.id]);
-  }
-  return out;
-}
-const chatMentions = (text, p) => [...new Set(chatTags(text, p).map(x => x[2]))];
+const chatTagged = (text, uids) => [...new Set(uids || [])].filter(id => user(id) && text.indexOf('@' + uname(id)) > -1);
 function chatSeedRooms(db, p, nextId, at) {
   db.chatRooms = db.chatRooms || [];
   (db.chatTpl || []).forEach(t => db.chatRooms.push({ id: nextId(), projectId: p.id, name: t.name, std: true, createdBy: '', at: at || '', archived: false }));
@@ -5897,28 +5887,28 @@ function chatLog(pid, text) { logAct(pid, text); S.db.activity[S.db.activity.len
 function chatNotify(m) {
   const p = project(m.projectId), room = chatRoom(m.roomId), src = m.replyTo ? chatMsg(m.replyTo) : null, said = m.text ? ': “' + m.text.slice(0, 90) + (m.text.length > 90 ? '…' : '') + '”' : '.';
   const send = (uid, what) => { const n = S.db.notifications.length; notify(uid, 'Chat', chatWho(m.by) + what + '“' + room.name + '” on ' + pLabel(p) + said, '#/app/messages/' + p.id + '/' + room.id + '/' + m.id); if (S.db.notifications.length > n) S.db.notifications[0].msgId = m.id; };
-  const named = chatMentions(m.text, p);
+  const named = m.tags || [];
   named.forEach(uid => send(uid, ' mentioned you in '));
   if (src && named.indexOf(src.by) < 0 && canSeeProject(src.by, p)) send(src.by, ' replied to you in ');
 }
 const chatUnnotify = id => { S.db.notifications = S.db.notifications.filter(n => n.msgId !== id); };
 Object.assign(A, {
-  chatSend(roomId, text, replyTo, files) {
+  chatSend(roomId, text, replyTo, files, tags) {
     const room = chatRoom(roomId), p = room && project(room.projectId); text = (text || '').trim(); files = files || [];
     if (!room || !canSeeProject(S.me, p)) return { err: 'Room not found.' };
     if (!canWriteRoom(S.me, room)) return { err: room.archived ? 'This room is archived. Restore it to write again.' : why(S.me, p) || 'The chat of a closed project is read-only.' };
     if (!text && !files.length) return { err: 'Write a message or add a photo or file.' };
     const src = replyTo ? chatMsg(replyTo) : null;
     S.db.chatMsgs = S.db.chatMsgs || [];
-    const id = nidp('chatmsg', 'cm'), m = { id, n: S.db.seq.chatmsg, roomId, projectId: p.id, by: S.me, text, at: stamp(), ts: Date.now(), replyTo: src && src.roomId === roomId ? src.id : '', files: files.map(f => Object.assign({}, f)) };
+    const id = nidp('chatmsg', 'cm'), m = { id, n: S.db.seq.chatmsg, roomId, projectId: p.id, by: S.me, text, tags: chatTagged(text, tags).filter(u => canSeeProject(u, p)), at: stamp(), ts: Date.now(), replyTo: src && src.roomId === roomId ? src.id : '', files: files.map(f => Object.assign({}, f)) };
     S.db.chatMsgs.push(m); chatNotify(m); saveDb(); return { id };
   },
-  chatEdit(id, text) {
+  chatEdit(id, text, tags) {
     const m = chatMsg(id); text = (text || '').trim(); if (!m || m.by !== S.me) return 'Only the author edits a message.';
     if (!chatLeft(m)) return 'The 10 seconds are over — the message stays as it was sent.';
     if (!canWriteRoom(S.me, chatRoom(m.roomId))) return 'This room is read-only.';
     if (!text && !m.files.length) return 'A message cannot be empty — delete it instead.';
-    m.text = text; chatUnnotify(id); chatNotify(m); saveDb(); return '';
+    m.text = text; m.tags = chatTagged(text, tags).filter(u => canSeeProject(u, project(m.projectId))); chatUnnotify(id); chatNotify(m); saveDb(); return '';
   },
   chatDelete(id) {
     const m = chatMsg(id); if (!m || m.by !== S.me) return 'Only the author deletes a message.';
@@ -5960,10 +5950,10 @@ function chatCarry(next, cur) {
   return '';
 }
 const chatTime = at => fmtDate(at.slice(0, 10)) + ' ' + at.slice(11, 16);
-function chatText(m, p) {
-  let h = '', at = 0;
-  chatTags(m.text, p).forEach(([a, b, uid]) => { h += esc(m.text.slice(at, a)) + '<b class="cat' + (uid === S.me ? ' me' : '') + '" title="' + esc(chatWho(uid)) + '">' + esc(m.text.slice(a, b)) + '</b>'; at = b; });
-  return h + esc(m.text.slice(at));
+function chatText(m) {
+  let h = esc(m.text);
+  (m.tags || []).filter(user).sort((a, b) => uname(b).length - uname(a).length).forEach(id => { const k = '@' + esc(uname(id)); h = h.split(k).join('<b class="cat' + (id === S.me ? ' me' : '') + '" title="' + esc(chatWho(id)) + '">' + k + '</b>'); });
+  return h;
 }
 const chatShort = m => (m.text || (m.files || []).map(f => f.name).join(', ')).replace(/\s+/g, ' ').slice(0, 120);
 function chatFiles(m) {
@@ -5976,7 +5966,7 @@ function chatMsgHtml(m, p, write) {
   const own = m.by === S.me, left = own && write ? chatLeft(m) : 0, src = m.replyTo ? chatMsg(m.replyTo) : null;
   return '<div class="cm' + (own ? ' own' : '') + (isCp(m.by) ? ' cp' : '') + '" id="cm-' + m.id + '">' +
     (m.replyTo ? (src ? '<button class="cquote" data-act="chat-jump" data-id="' + src.id + '" title="Go to this message"><b>' + esc(uname(src.by)) + '</b> ' + esc(chatShort(src)) + '</button>' : '<div class="cquote gone">The original message was deleted by its author within 10 seconds.</div>') : '') +
-    (m.text ? '<div class="ctext">' + chatText(m, p) + '</div>' : '') + chatFiles(m) +
+    (m.text ? '<div class="ctext">' + chatText(m) + '</div>' : '') + chatFiles(m) +
     '<div class="cfoot"><b title="' + esc((user(m.by) || {}).role || '') + '">' + esc(uname(m.by)) + '</b>' + (chatOrg(m.by) ? ' · ' + esc(chatOrg(m.by)) : '') + ' · <span class="num">' + chatTime(m.at) + '</span>' +
       (write ? ' · <button class="lnk2" data-act="chat-reply" data-id="' + m.id + '">Reply</button>' : '') +
       (left ? '<span class="cedit" data-until="' + (m.ts + CHAT_EDIT_MS) + '"> · <button class="lnk2" data-act="chat-edit" data-id="' + m.id + '">Edit</button> · <button class="lnk2" data-act="chat-del" data-id="' + m.id + '">Delete</button> · <span class="num cleft">' + Math.ceil(left / 1000) + ' s</span></span>' : '') + '</div></div>';
@@ -5988,7 +5978,7 @@ function chatCompHtml(room) {
       : re && re.roomId === k ? '<div class="cbar"><span class="grow">Reply to <b>' + esc(uname(re.by)) + '</b>: ' + esc(chatShort(re)) + '</span><button class="btn sm ghost" data-act="chat-cancel" aria-label="Cancel the reply">✕</button></div>' : '') +
     (c.files.length ? '<div class="row wrap cstage">' + c.files.map((f, i) => '<span class="badge">' + (f.kind === 'photo' ? '🖼 ' : '📄 ') + esc(f.name) + ' <button class="lnk" data-act="chat-unstage" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">✕</button></span>').join('') + '</div>' : '') +
     '<div id="chat-ment"></div>' +
-    '<textarea class="in" id="chat-text" rows="2" maxlength="4000" data-room="' + k + '" data-enter-mod="chat-send" aria-label="Message to ' + esc(room.name) + '" placeholder="Write a message… Ctrl+Enter sends · @ names a person">' + esc(c.draft[k] || '') + '</textarea>' +
+    '<textarea class="in" id="chat-text" rows="2" maxlength="4000" data-room="' + k + '" data-enter-mod="chat-send" aria-label="Message to ' + esc(room.name) + '" placeholder="Write a message… Ctrl+Enter sends · @ picks a person to notify">' + esc(c.draft[k] || '') + '</textarea>' +
     '<div class="row wrap cbtns">' + (ed ? '' : '<label class="btn sm" title="Add photos">🖼 Photo<input type="file" hidden multiple accept="image/*" data-act-change="chat-attach" data-kind="photo"></label><label class="btn sm" title="Add files">📎 File<input type="file" hidden multiple data-act-change="chat-attach" data-kind="file"></label>') +
       '<span class="grow small faint">Editable for 10 s after sending, then permanent.</span><button class="btn primary sm" data-act="chat-send" data-room="' + k + '">' + (ed ? 'Save' : 'Send') + '</button></div>';
 }
@@ -6078,7 +6068,7 @@ function chatTick() {
   els.forEach(el => { const left = +el.dataset.until - Date.now(), t = el.classList.contains('cleft') ? el : el.querySelector('.cleft'); if (left > 0) { live++; t.textContent = Math.ceil(left / 1000) + ' s'; } else if (el.classList.contains('cedit')) el.remove(); });
   const c = UI.chat, m = c.edit ? chatMsg(c.edit) : null;
   if (c.edit && (!m || !chatLeft(m))) {
-    const cur = m ? (c.draft[m.roomId] || '') : ''; if (m) c.draft[m.roomId] = cur.trim() === m.text ? c.stash : cur;
+    const cur = m ? (c.draft[m.roomId] || '') : ''; if (m) c.draft[m.roomId] = cur.trim() === m.text ? c.stash : cur; if (m && cur.trim() === m.text) c.picked[m.roomId] = c.stashPicked;
     c.edit = ''; c.stash = ''; chatCompDraw(true); toast('The 10 seconds are over: the message stays as it was sent.' + (m && c.draft[m.roomId] ? ' Your text is still in the box.' : ''), true);
   }
   if (!live) { clearInterval(chatTmr); chatTmr = null; }
@@ -6090,7 +6080,7 @@ function chatAfterRender(r) {
   if (chatRoomShown !== key) {
     chatRoomShown = key; const s = chatSeenOf(S.me, rid), first = chatMsgs(rid).find(m => m.n > s && m.by !== S.me);
     UI.chat.newFrom = first ? { room: rid, me: S.me, n: first.n } : null;
-    if (UI.chat.room !== rid || UI.chat.me !== S.me) { const c = UI.chat; if (c.edit) { const m = chatMsg(c.edit); if (m) c.draft[m.roomId] = c.stash; } if (c.me && c.me !== S.me) c.draft = {}; Object.assign(c, { room: rid, me: S.me, reply: '', edit: '', stash: '', files: [], q: '' }); }
+    if (UI.chat.room !== rid || UI.chat.me !== S.me) { const c = UI.chat; if (c.edit) { const m = chatMsg(c.edit); if (m) c.draft[m.roomId] = c.stash; } if (c.me && c.me !== S.me) { c.draft = {}; c.picked = {}; } Object.assign(c, { room: rid, me: S.me, reply: '', edit: '', stash: '', files: [], q: '' }); }
     if (chatMarkSeen(rid)) saveDb();
     render(); return;
   }
@@ -6115,10 +6105,11 @@ function chatMentDraw() {
   h.innerHTML = w ? '<div class="cment" role="listbox">' + w.list.map((u, i) => '<button role="option" class="' + (i === w.i ? 'on' : '') + '" data-act="chat-ment" data-i="' + i + '">' + esc(u.name) + ' <span class="small faint">' + esc(u.org || u.role) + '</span></button>').join('') + '</div>' : '';
 }
 function chatMentPick(i) {
-  const w = UI.chat.ment, t = document.getElementById('chat-text'); if (!w || !t) return; const name = '@' + w.list[i].name + ' ';
+  const w = UI.chat.ment, t = document.getElementById('chat-text'); if (!w || !t) return; const name = '@' + w.list[i].name + ' ', rid = t.dataset.room;
+  UI.chat.picked[rid] = (UI.chat.picked[rid] || []).concat(w.list[i].id);
   t.value = t.value.slice(0, w.from) + name + t.value.slice(w.to); UI.chat.draft[t.dataset.room] = t.value; UI.chat.ment = null; chatMentDraw(); t.focus(); t.setSelectionRange(w.from + name.length, w.from + name.length);
 }
-document.addEventListener('input', ev => { const t = ev.target; if (!t || t.id !== 'chat-text') return; UI.chat.draft[t.dataset.room] = t.value; UI.chat.ment = chatMentFind(t); chatMentDraw(); });
+document.addEventListener('input', ev => { const t = ev.target; if (!t || t.id !== 'chat-text') return; const rid = t.dataset.room; UI.chat.draft[rid] = t.value; UI.chat.picked[rid] = chatTagged(t.value, UI.chat.picked[rid]); UI.chat.ment = chatMentFind(t); chatMentDraw(); });
 document.addEventListener('keydown', ev => {
   const t = ev.target, w = UI.chat.ment, stop = () => { ev.preventDefault(); ev.stopPropagation(); };
   if (t && t.id === 'chat-text' && w && !ev.ctrlKey && !ev.metaKey) {
@@ -6142,14 +6133,14 @@ Object.assign(ACT, {
   'chat-proj': el => { UI.chat.open[el.dataset.id] = el.dataset.open !== '1'; render(); },
   'chat-send': el => {
     const t = document.getElementById('chat-text'), c = UI.chat, rid = el.dataset.room || (t && t.dataset.room); if (!t) return;
-    if (c.edit) { const e = A.chatEdit(c.edit, t.value); if (e) { toast(e, true); return; } c.draft[rid] = c.stash; c.edit = ''; c.stash = ''; }
-    else { const res = A.chatSend(rid, t.value, c.reply, c.files); if (res.err) { toast(res.err, true); return; } c.draft[rid] = ''; c.reply = ''; c.files = []; c.q = ''; }
+    if (c.edit) { const e = A.chatEdit(c.edit, t.value, c.picked[rid]); if (e) { toast(e, true); return; } c.draft[rid] = c.stash; c.picked[rid] = c.stashPicked; c.edit = ''; c.stash = ''; }
+    else { const res = A.chatSend(rid, t.value, c.reply, c.files, c.picked[rid]); if (res.err) { toast(res.err, true); return; } c.draft[rid] = ''; c.picked[rid] = []; c.reply = ''; c.files = []; c.q = ''; }
     c.ment = null; render(); chatFocus();
   },
   'chat-reply': el => { const c = UI.chat; if (c.edit) ACT['chat-cancel'](); c.reply = el.dataset.id; chatCompDraw(true); },
-  'chat-edit': el => { const c = UI.chat, m = chatMsg(el.dataset.id); if (!m || !chatLeft(m)) { toast('The 10 seconds are over — the message stays as it was sent.', true); return; } c.stash = c.draft[m.roomId] || ''; c.reply = ''; c.edit = m.id; c.draft[m.roomId] = m.text; chatCompDraw(true); },
-  'chat-cancel': () => { const c = UI.chat, m = c.edit ? chatMsg(c.edit) : null; if (m) c.draft[m.roomId] = c.stash; c.edit = ''; c.reply = ''; c.stash = ''; chatCompDraw(true); },
-  'chat-del': el => { const c = UI.chat, id = el.dataset.id, e = A.chatDelete(id); if (e) { toast(e, true); return; } if (c.edit === id) { c.edit = ''; c.draft[el.closest('.cpane').dataset.room] = c.stash; c.stash = ''; } if (c.reply === id) c.reply = ''; render(); chatFocus(); toast('Message deleted.'); },
+  'chat-edit': el => { const c = UI.chat, m = chatMsg(el.dataset.id); if (!m || !chatLeft(m)) { toast('The 10 seconds are over — the message stays as it was sent.', true); return; } c.stash = c.draft[m.roomId] || ''; c.stashPicked = c.picked[m.roomId] || []; c.picked[m.roomId] = (m.tags || []).slice(); c.reply = ''; c.edit = m.id; c.draft[m.roomId] = m.text; chatCompDraw(true); },
+  'chat-cancel': () => { const c = UI.chat, m = c.edit ? chatMsg(c.edit) : null; if (m) { c.draft[m.roomId] = c.stash; c.picked[m.roomId] = c.stashPicked; } c.edit = ''; c.reply = ''; c.stash = ''; chatCompDraw(true); },
+  'chat-del': el => { const c = UI.chat, id = el.dataset.id, e = A.chatDelete(id); if (e) { toast(e, true); return; } if (c.edit === id) { const rid = el.closest('.cpane').dataset.room; c.edit = ''; c.draft[rid] = c.stash; c.picked[rid] = c.stashPicked; c.stash = ''; } if (c.reply === id) c.reply = ''; render(); chatFocus(); toast('Message deleted.'); },
   'chat-jump': el => { if (!document.getElementById('cm-' + el.dataset.id)) { UI.chat.q = ''; render(); } chatScroll(el.dataset.id); },
   'chat-unstage': el => { UI.chat.files.splice(+el.dataset.i, 1); chatCompDraw(true); },
   'chat-ment': el => chatMentPick(+el.dataset.i),
@@ -6188,7 +6179,7 @@ function chatSeed(db, sid) {
     if (!p) return; let room = db.chatRooms.find(r => r.projectId === p.id && r.name === roomName);
     if (!room) { room = { id: sid('chatroom', 'cr'), projectId: p.id, name: roomName, std: false, createdBy: by, at: addDays(today, lines[0][0]), archived: false }; db.chatRooms.push(room); }
     const ids = [];
-    lines.forEach(l => { const id = sid('chatmsg', 'cm'); ids.push(id); db.chatMsgs.push({ id, n: db.seq.chatmsg, roomId: room.id, projectId: p.id, by: l[2], text: l[3], at: addDays(today, l[0]) + 'T' + l[1], ts: 0, replyTo: l[4] ? ids[l[4] - 1] : '', files: l[5] || [] }); });
+    lines.forEach(l => { const id = sid('chatmsg', 'cm'); ids.push(id); db.chatMsgs.push({ id, n: db.seq.chatmsg, roomId: room.id, projectId: p.id, by: l[2], text: l[3], tags: db.users.filter(u => l[3].indexOf('@' + u.name) > -1).map(u => u.id), at: addDays(today, l[0]) + 'T' + l[1], ts: 0, replyTo: l[4] ? ids[l[4] - 1] : '', files: l[5] || [] }); });
     return room;
   };
   const red = reg('XX-FPA'), sale = reg('XX-FPK'), neu = reg('', '11872'), own = reg('XX-FPB');
